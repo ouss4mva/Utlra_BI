@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Clock;
 use App\Core\Money;
 use App\Models\Category;
 use App\Models\Collection;
@@ -93,7 +94,11 @@ final class CatalogService
             'available' => $available,
             'colors' => $colors,
             'rating' => $this->reviews->summaryForProduct($product['id']),
-            'reviews' => $this->reviews->latestForProduct($product['id'], 5),
+            // Dates en ISO 8601 UTC : affichées dans le fuseau du navigateur
+            'reviews' => array_map(
+                static fn (array $r): array => ['created_at' => Clock::iso($r['created_at'])] + $r,
+                $this->reviews->latestForProduct($product['id'], 5)
+            ),
             'related' => array_map(
                 fn (array $r): array => self::card($r, $currency),
                 $this->products->related($product, $currency, 4)

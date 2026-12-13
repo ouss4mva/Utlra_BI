@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 use App\Controllers\Api\AccountApiController;
+use App\Controllers\Api\AccountOrderApiController;
 use App\Controllers\Api\AdminApiController;
 use App\Controllers\Api\AuthApiController;
 use App\Controllers\Api\CartApiController;
@@ -20,6 +21,8 @@ use App\Controllers\Api\CurrencyApiController;
 use App\Controllers\Api\GeoApiController;
 use App\Controllers\Api\HealthApiController;
 use App\Controllers\Api\OrderApiController;
+use App\Controllers\Api\ReturnApiController;
+use App\Controllers\Api\ReviewApiController;
 use App\Core\Router;
 
 return static function (Router $router): void {
@@ -66,7 +69,18 @@ return static function (Router $router): void {
             $a->get('/me', [AuthApiController::class, 'me'], ['auth']);
         });
 
-        $r->get('/account', [AccountApiController::class, 'show'], ['auth']);
+        // Espace client : toute lecture et écriture est limitée au client connecté (autre client : 404)
+        $r->group(['prefix' => '/account', 'middleware' => ['auth']], static function (Router $a): void {
+            $a->get('', [AccountApiController::class, 'show']);
+            $a->put('/profile', [AccountApiController::class, 'updateProfile']);
+            $a->put('/password', [AccountApiController::class, 'changePassword']);
+            $a->get('/orders', [AccountOrderApiController::class, 'index']);
+            $a->get('/orders/{id:\d{1,9}}', [AccountOrderApiController::class, 'show']);
+            $a->post('/orders/{id:\d{1,9}}/cancel', [AccountOrderApiController::class, 'cancel']);
+            $a->get('/returns', [ReturnApiController::class, 'index']);
+            $a->post('/returns', [ReturnApiController::class, 'store']);
+            $a->post('/reviews', [ReviewApiController::class, 'store']);
+        });
 
         $r->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], static function (Router $a): void {
             $a->get('/ping', [AdminApiController::class, 'ping']);

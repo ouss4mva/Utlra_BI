@@ -1,7 +1,13 @@
 import { Route, Routes } from 'react-router';
 import { RequireAuth, RequireGuest } from './components/guards.jsx';
 import Layout from './components/Layout.jsx';
-import AccountPage from './pages/AccountPage.jsx';
+import AccountLayout from './pages/account/AccountLayout.jsx';
+import OrderDetailPage from './pages/account/OrderDetailPage.jsx';
+import OrdersPage from './pages/account/OrdersPage.jsx';
+import OverviewPage from './pages/account/OverviewPage.jsx';
+import PasswordPage from './pages/account/PasswordPage.jsx';
+import ProfilePage from './pages/account/ProfilePage.jsx';
+import ReturnsPage from './pages/account/ReturnsPage.jsx';
 import CartPage from './pages/CartPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import HomePage from './pages/HomePage.jsx';
@@ -30,7 +36,15 @@ export default function App() {
 
                 {/* Clients connectés */}
                 <Route element={<RequireAuth />}>
-                    <Route path="account" element={<AccountPage />} />
+                    {/* Espace client : menu latéral + page */}
+                    <Route path="account" element={<AccountLayout />}>
+                        <Route index element={<OverviewPage />} />
+                        <Route path="profile" element={<ProfilePage />} />
+                        <Route path="password" element={<PasswordPage />} />
+                        <Route path="orders" element={<OrdersPage />} />
+                        <Route path="orders/:id" element={<OrderDetailPage />} />
+                        <Route path="returns" element={<ReturnsPage />} />
+                    </Route>
                     <Route path="checkout" element={<CheckoutPage />} />
                     <Route path="orders/:id/confirmation" element={<OrderConfirmationPage />} />
                 </Route>

@@ -22,9 +22,11 @@ final class OrderItem extends Model
             return;
         }
         $values = [];
-        $params = ['order_id' => $orderId];
+        $params = [];
         foreach (array_values($items) as $i => $item) {
-            $values[] = "(:order_id, :v{$i}, :q{$i}, :p{$i}, :d{$i}, :c{$i})";
+            // Un nom de paramètre par ligne : un paramètre nommé ne peut pas être répété (requêtes préparées natives)
+            $values[] = "(:o{$i}, :v{$i}, :q{$i}, :p{$i}, :d{$i}, :c{$i})";
+            $params["o{$i}"] = $orderId;
             $params["v{$i}"] = $item['variant_id'];
             $params["q{$i}"] = $item['quantity'];
             $params["p{$i}"] = Money::fromCents($item['unit_price']);
@@ -39,23 +41,30 @@ final class OrderItem extends Model
     }
 
     /**
-     * Lignes d'une commande avec le produit (nom, taille, coloris), triées par variant_id.
-     * @return list<array{variant_id:int, product_id:int, name:string, slug:string, size:string, color:string,
-     *                    image_url:?string, quantity:int, unit_price:int, discount_amount:int, unit_cost_eur:int}>
+     * Lignes d'une commande avec le produit (nom, taille, coloris), triées par variant_id, en UNE requête.
+     * returned_quantity / refunded_amount : retours non rejetés de la ligne (sous-requêtes sur ix_returns_item).
+     * @return list<array{order_item_id:int, variant_id:int, product_id:int, name:string, slug:string, size:string,
+     *                    color:string, image_url:?string, quantity:int, unit_price:int, discount_amount:int,
+     *                    unit_cost_eur:int, returned_quantity:int, refunded_amount:int}>
      */
     public function listByOrder(int $orderId): array
     {
         $rows = $this->fetchAll(
-            'SELECT oi.variant_id, v.product_id, p.name, p.slug, v.size, v.color, p.image_url,
-                    oi.quantity, oi.unit_price, oi.discount_amount, oi.unit_cost_eur
+            "SELECT oi.order_item_id, oi.variant_id, v.product_id, p.name, p.slug, v.size, v.color, p.image_url,
+                    oi.quantity, oi.unit_price, oi.discount_amount, oi.unit_cost_eur,
+                    (SELECT COALESCE(SUM(r.quantity), 0) FROM returns r
+                      WHERE r.order_item_id = oi.order_item_id AND r.status <> 'rejected') AS returned_quantity,
+                    (SELECT COALESCE(SUM(r.refund_amount), 0) FROM returns r
+                      WHERE r.order_item_id = oi.order_item_id AND r.status <> 'rejected') AS refunded_amount
                FROM order_items oi
                JOIN product_variants v ON v.variant_id = oi.variant_id
                JOIN products p ON p.product_id = v.product_id
               WHERE oi.order_id = :id
-              ORDER BY oi.variant_id',
+              ORDER BY oi.variant_id",
             ['id' => $orderId]
         );
         return array_map(static fn (array $r): array => [
+            'order_item_id' => (int) $r['order_item_id'],
             'variant_id' => (int) $r['variant_id'],
             'product_id' => (int) $r['product_id'],
             'name' => (string) $r['name'],
@@ -67,6 +76,8 @@ final class OrderItem extends Model
             'unit_price' => Money::toCents((string) $r['unit_price']),
             'discount_amount' => Money::toCents((string) $r['discount_amount']),
             'unit_cost_eur' => Money::toCents((string) $r['unit_cost_eur']),
+            'returned_quantity' => (int) $r['returned_quantity'],
+            'refunded_amount' => Money::toCents((string) $r['refunded_amount']),
         ], $rows);
     }
 

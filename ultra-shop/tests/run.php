@@ -24,6 +24,7 @@ use App\Services\CouponService;
 use App\Services\DeviceDetector;
 use App\Services\DiscountAllocator;
 use App\Services\OrderService;
+use App\Services\ReturnService;
 use App\Services\ShippingService;
 
 $passed = 0;
@@ -183,6 +184,64 @@ same('Attribution: empty visit uses coupon', 'coupon', CheckoutService::attribut
 same('Attribution: nothing', ['source' => null, 'medium' => null, 'campaign' => null], CheckoutService::attribution(null, null));
 same('Order number', 'ULT-000123', OrderService::number(123));
 same('Order number above 6 digits', 'ULT-1234567', OrderService::number(1234567));
+
+// ---------------------------------------------------------------- Retours : remboursement (centimes, sans flottant)
+// computeRefund(net, quantité de la ligne, quantité demandée, déjà remboursé, déjà retourné)
+$net = 2 * 4999 - 101; // 2 articles à 49,99 avec une remise de 1,01 : net impair 98,97
+same('Refund 1 of 2, discount 1.01', 4948, ReturnService::computeRefund($net, 2, 1, 0, 0));
+same('Refund of the last unit completes the net', 4949, ReturnService::computeRefund($net, 2, 1, 4948, 1));
+same('Two single returns = exact net', $net, 4948 + ReturnService::computeRefund($net, 2, 1, 4948, 1));
+same('Refund 2 of 2 at once = net', $net, ReturnService::computeRefund($net, 2, 2, 0, 0));
+same('Partial 1 of 3 (net 99.99)', 3333, ReturnService::computeRefund(9999, 3, 1, 0, 0));
+same('Then the rest 2 of 3', 6666, ReturnService::computeRefund(9999, 3, 2, 3333, 1));
+same('Partial 2 of 5 (net 10.01)', 400, ReturnService::computeRefund(1001, 5, 2, 0, 0));
+same('Rest 3 of 5 after 2', 601, ReturnService::computeRefund(1001, 5, 3, 400, 2));
+same('No discount: 1 of 2', 2500, ReturnService::computeRefund(5000, 2, 1, 0, 0));
+same('No discount: rest', 2500, ReturnService::computeRefund(5000, 2, 1, 2500, 1));
+same('Single unit line', 1999, ReturnService::computeRefund(1999, 1, 1, 0, 0));
+same('Free line (net 0)', 0, ReturnService::computeRefund(0, 3, 1, 0, 0));
+throws('Return above the line quantity', InvalidArgumentException::class, static fn () => ReturnService::computeRefund(5000, 2, 3, 0, 0));
+throws('Second return cannot exceed the remaining quantity', InvalidArgumentException::class, static fn () => ReturnService::computeRefund($net, 2, 2, 4948, 1));
+throws('Nothing left to return', InvalidArgumentException::class, static fn () => ReturnService::computeRefund($net, 2, 1, $net, 2));
+throws('Quantity 0 refused', InvalidArgumentException::class, static fn () => ReturnService::computeRefund(5000, 2, 0, 0, 0));
+// Toute suite de retours d'une unité : chaque remboursement >= 0 et la somme finale = net exactement
+$exact = true;
+foreach ([1, 2, 3, 4, 5, 6, 7] as $q) {
+    foreach ([0, 1, 7, 9897, 10001, 123457] as $n) {
+        $sum = 0;
+        for ($k = 0; $k < $q; $k++) {
+            $r = ReturnService::computeRefund($n, $q, 1, $sum, $k);
+            $exact = $exact && $r >= 0 && $sum + $r <= $n;
+            $sum += $r;
+        }
+        $exact = $exact && $sum === $n;
+    }
+}
+check('Unit-by-unit refunds always sum to the net', $exact);
+
+// ---------------------------------------------------------------- Retours : fenêtre de 30 jours (maintenant en paramètre)
+$utc = new DateTimeZone('UTC');
+$delivered = '2026-11-13 10:00:00';
+$at = static fn (string $d): DateTimeImmutable => new DateTimeImmutable($d, $utc);
+same('Deadline = delivered + 30 days', '2026-12-13T10:00:00Z', App\Core\Clock::isoOf(ReturnService::deadline($delivered, 30)));
+check('Window open on day 29', ReturnService::withinWindow($delivered, $at('2026-12-12 10:00:00'), 30));
+check('Window open at the exact 30-day limit', ReturnService::withinWindow($delivered, $at('2026-12-13 10:00:00'), 30));
+check('Window closed 1 second after the limit', !ReturnService::withinWindow($delivered, $at('2026-12-13 10:00:01'), 30));
+check('Window closed on day 31', !ReturnService::withinWindow($delivered, $at('2026-12-14 10:00:00'), 30));
+$e = ReturnService::lineEligibility('delivered', $delivered, 2, 0, $at('2026-12-13 10:00:00'), 30);
+same('Eligible at the limit: 2 returnable', [true, 2], [$e['eligible'], $e['returnable_quantity']]);
+$e = ReturnService::lineEligibility('delivered', $delivered, 2, 0, $at('2026-12-13 10:00:01'), 30);
+same('Not eligible after the limit', [false, 0, '2026-12-13T10:00:00Z'], [$e['eligible'], $e['returnable_quantity'], $e['deadline']]);
+$e = ReturnService::lineEligibility('delivered', $delivered, 2, 1, $at('2026-11-20 00:00:00'), 30);
+same('Remaining quantity after a first return', 1, $e['returnable_quantity']);
+$e = ReturnService::lineEligibility('delivered', $delivered, 2, 2, $at('2026-11-20 00:00:00'), 30);
+same('Nothing left after two returns', [false, 0], [$e['eligible'], $e['returnable_quantity']]);
+foreach (['pending', 'paid', 'shipped', 'cancelled'] as $status) {
+    check("Not eligible when order is {$status}", !ReturnService::lineEligibility($status, null, 2, 0, $at('2026-11-20 00:00:00'), 30)['eligible']);
+}
+check('Not eligible without a delivery date', !ReturnService::lineEligibility('delivered', null, 2, 0, $at('2026-11-20 00:00:00'), 30)['eligible']);
+same('Page "abc" -> 1', 1, ReturnService::page('abc'));
+same('Page "3" -> 3', 3, ReturnService::page('3'));
 
 // ---------------------------------------------------------------- Résultat
 $total = $passed + count($failures);

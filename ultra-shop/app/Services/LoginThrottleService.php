@@ -9,8 +9,9 @@ use App\Models\Customer;
 use RuntimeException;
 
 /**
- * Limitation des tentatives de connexion, sans table : un fichier JSON par couple (e-mail, IP)
- * dans storage/throttle, nommé sha1(email|ip).
+ * Limitation des échecs, sans table : un fichier JSON par clé dans storage/throttle, nommé sha1(clé).
+ *  - connexion : clé « email|ip » (méthodes lockedFor, recordFailure, clear) ;
+ *  - changement de mot de passe : clé libre, ex. « password-change|42 » (méthodes *Key).
  * MAX_ATTEMPTS échecs consécutifs -> blocage de LOCK_SECONDS. Un succès remet le compteur à zéro.
  */
 final class LoginThrottleService
@@ -28,15 +29,32 @@ final class LoginThrottleService
     /** Secondes de blocage restantes (0 = connexion autorisée). */
     public function lockedFor(string $email, string $ip): int
     {
-        $state = $this->read($this->file($email, $ip));
-        return max(0, (int) ($state['locked_until'] ?? 0) - time());
+        return $this->lockedForKey(self::loginKey($email, $ip));
     }
 
     /** Enregistre un échec ; renvoie la durée du blocage s'il vient d'être déclenché, sinon 0. */
     public function recordFailure(string $email, string $ip): int
     {
+        return $this->recordFailureForKey(self::loginKey($email, $ip));
+    }
+
+    public function clear(string $email, string $ip): void
+    {
+        $this->clearKey(self::loginKey($email, $ip));
+    }
+
+    /** Secondes de blocage restantes pour une clé (0 = autorisé). */
+    public function lockedForKey(string $key): int
+    {
+        $state = $this->read($this->file($key));
+        return max(0, (int) ($state['locked_until'] ?? 0) - time());
+    }
+
+    /** Échec pour une clé ; renvoie la durée du blocage s'il vient d'être déclenché, sinon 0. */
+    public function recordFailureForKey(string $key): int
+    {
         $locked = 0;
-        $this->update($this->file($email, $ip), function (array $state) use (&$locked): array {
+        $this->update($this->file($key), function (array $state) use (&$locked): array {
             $now = time();
             // Échecs trop anciens (plus vieux que la fenêtre) : on repart de zéro
             if (($state['last_failure'] ?? 0) < $now - self::LOCK_SECONDS) {
@@ -55,17 +73,23 @@ final class LoginThrottleService
         return $locked;
     }
 
-    public function clear(string $email, string $ip): void
+    public function clearKey(string $key): void
     {
-        $file = $this->file($email, $ip);
+        $file = $this->file($key);
         if (is_file($file)) {
             @unlink($file);
         }
     }
 
-    private function file(string $email, string $ip): string
+    /** Même nom de fichier qu'avant l'ajout des clés libres : sha1(email|ip). */
+    private static function loginKey(string $email, string $ip): string
     {
-        return $this->dir . DIRECTORY_SEPARATOR . sha1(Customer::normalizeEmail($email) . '|' . $ip) . '.json';
+        return Customer::normalizeEmail($email) . '|' . $ip;
+    }
+
+    private function file(string $key): string
+    {
+        return $this->dir . DIRECTORY_SEPARATOR . sha1($key) . '.json';
     }
 
     /** @return array<string, int> */

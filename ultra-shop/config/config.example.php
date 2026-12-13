@@ -15,7 +15,7 @@ return [
         // URL de base. Vide = détection automatique (recommandé).
         // Exemples : 'http://localhost/ultra-shop' (XAMPP) ou 'http://localhost:8000' (php -S)
         'url' => '',
-        'timezone' => 'Europe/Paris',
+        // Fuseau : toujours UTC (PHP et session MySQL), imposé par le noyau ; l'affichage local est fait par le navigateur
     ],
 
     'db' => [
@@ -48,6 +48,11 @@ return [
         ],
         // Livraison offerte à partir de ce sous-total après remise (centimes, par devise)
         'free_from' => ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000],
+    ],
+
+    'returns' => [
+        // Délai de retour en jours après shipments.delivered_at (limite incluse)
+        'window_days' => 30,
     ],
 
     // Paiements de démonstration : liste "Simulation result" (approved / declined) sur la page de commande.

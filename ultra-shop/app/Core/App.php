@@ -31,7 +31,8 @@ final class App
         ErrorHandler::register();
 
         Config::load(self::$root . '/config/config.php');
-        date_default_timezone_set((string) Config::get('app.timezone', 'UTC'));
+        // UTC partout : PHP ici, session MySQL dans Database::connect() (dates de la base et du code comparables)
+        date_default_timezone_set('UTC');
         self::$basePath = self::configuredBasePath() ?? '';
     }
 

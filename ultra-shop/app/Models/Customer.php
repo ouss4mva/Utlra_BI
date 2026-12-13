@@ -92,6 +92,34 @@ final class Customer extends Model
         return $this->execute('DELETE FROM customers WHERE customer_id = :id', ['id' => $id]);
     }
 
+    /**
+     * Seules colonnes modifiables par le client (liste blanche, appliquée ici ET dans AccountService) :
+     * jamais role, password_hash, email, loyalty_tier, first_utm_*, created_at.
+     */
+    public const PROFILE_COLUMNS = ['first_name', 'last_name', 'phone', 'gender', 'birth_date', 'marketing_opt_in', 'city_id'];
+
+    /**
+     * Met à jour le profil. Toute clé hors PROFILE_COLUMNS est ignorée ; les noms de colonnes viennent
+     * de la constante, jamais de l'entrée. updated_at est mis à jour par la base si une valeur change.
+     * @param array<string, mixed> $fields
+     * @return int lignes modifiées (0 si rien n'a changé)
+     */
+    public function updateProfile(int $id, array $fields): int
+    {
+        $set = [];
+        $params = ['id' => $id];
+        foreach (self::PROFILE_COLUMNS as $column) {
+            if (array_key_exists($column, $fields)) {
+                $set[] = "{$column} = :{$column}";
+                $params[$column] = $column === 'marketing_opt_in' ? ($fields[$column] ? 1 : 0) : $fields[$column];
+            }
+        }
+        if ($set === []) {
+            return 0;
+        }
+        return $this->execute('UPDATE customers SET ' . implode(', ', $set) . ' WHERE customer_id = :id', $params);
+    }
+
     public function updatePasswordHash(int $id, string $hash): void
     {
         $this->execute(

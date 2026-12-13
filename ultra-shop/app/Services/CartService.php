@@ -359,7 +359,7 @@ final class CartService
         return str_contains($percent, '.') ? rtrim(rtrim($percent, '0'), '.') : $percent;
     }
 
-    /** Date du jour dans le fuseau de l'application (config app.timezone). */
+    /** Date du jour (UTC, fuseau imposé par le noyau). */
     private static function today(): string
     {
         return date('Y-m-d');

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Contrôles de cohérence des commandes (pour l'ETL), après des commandes de test ou la génération de données.
+ * Contrôles de cohérence des commandes, retours et avis (pour l'ETL), après des commandes de test ou la génération de données.
  *   php scripts/check_integrity.php
  * Affiche le nombre de violations de chaque contrôle ; code de sortie 1 s'il y en a au moins une.
  * Les requêtes sont dans app/Models/IntegrityCheck.php.
