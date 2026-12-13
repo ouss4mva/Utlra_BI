@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { asset, boot } from '../boot.js';
+import { useShop } from '../shop/ShopContext.jsx';
+import CurrencySelect from './CurrencySelect.jsx';
 
 export default function Header() {
     const { user, logout } = useAuth();
+    const { cartCount } = useShop();
     const navigate = useNavigate();
     const [leaving, setLeaving] = useState(false);
 
@@ -25,10 +28,15 @@ export default function Header() {
                 </Link>
                 <ul className="nav-links">
                     <li><NavLink className="nav-link" to="/" end>Home</NavLink></li>
-                    {/* Activé avec le catalogue */}
-                    <li><span className="nav-link is-disabled" aria-disabled="true" title="Coming soon">Shop</span></li>
+                    <li><NavLink className="nav-link" to="/shop">Shop</NavLink></li>
                 </ul>
                 <ul className="nav-links nav-user">
+                    <li><CurrencySelect /></li>
+                    <li>
+                        <NavLink className="nav-link nav-cart" to="/cart" aria-label={`Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}>
+                            Cart{cartCount > 0 && <span className="cart-badge" aria-hidden="true">{cartCount}</span>}
+                        </NavLink>
+                    </li>
                     {user ? (
                         <>
                             <li className="nav-hello">Hi, {user.first_name}</li>

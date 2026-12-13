@@ -18,6 +18,7 @@ final class Database
 {
     private static ?self $instance = null;
     private ?PDO $pdo = null;
+    private int $queryCount = 0;
 
     /** @param array<string, mixed> $config clés host, port, name, user, password, charset */
     public function __construct(private readonly array $config)
@@ -83,7 +84,14 @@ final class Database
             $stmt->bindValue($name, $value, $type);
         }
         $stmt->execute();
+        $this->queryCount++;
         return $stmt;
+    }
+
+    /** Nombre de requêtes exécutées depuis le début de la requête HTTP (en-tête X-Debug-Queries en mode debug). */
+    public function queryCount(): int
+    {
+        return $this->queryCount;
     }
 
     public function lastInsertId(): int

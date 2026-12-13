@@ -60,6 +60,10 @@ final class App
         } catch (Throwable $e) {
             $response = ErrorHandler::render($e, $request);
         }
+        if (Config::debug()) {
+            // Mode debug : nombre de requêtes SQL de la requête (contrôle des requêtes dans les boucles)
+            $response = $response->withHeader('X-Debug-Queries', (string) Database::instance()->queryCount());
+        }
 
         while (ob_get_level() > $level) {
             ob_end_clean();

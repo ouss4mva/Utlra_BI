@@ -20,12 +20,18 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
      ```
      C:\xampp\mysql\bin\mysql.exe -u root < ultra_oltp.sql
      ```
-4. **Charger les données de référence** (`currencies`, `countries`, `cities`) avec `ultra_reference_data.sql`, de la même façon (phpMyAdmin ou `mysql -u root ultra_oltp < ultra_reference_data.sql`). Sans elles, l'inscription est impossible (aucun pays ni ville).
+4. **Charger les données de référence** : `database/ultra_reference_data.sql` (3 devises, 5 pays, 20 villes, 5 familles et 11 sous-catégories, 4 collections SS25 à AW26, codes promo). Le script est rejouable.
+   ```
+   C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\ultra_reference_data.sql
+   ```
+   Ou phpMyAdmin → *Importer*. Sans ces données, l'inscription est impossible (aucun pays ni ville).
 5. **Configurer** :
    ```
    copy config\config.example.php config\config.php
    ```
    puis renseigner `db.user` et `db.password` (XAMPP par défaut : `root` sans mot de passe).
+   La section `shipping` (frais de port par pays et seuils de livraison offerte, en centimes) est déjà remplie.
+   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »).
 6. **Compiler le frontend** (une fois, puis après chaque modification de `frontend/`) :
    ```
    cd C:\xampp\htdocs\ultra-shop\frontend
@@ -41,7 +47,12 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
    - Le script demande l'e-mail, le prénom, le nom, le mot de passe (8 caractères minimum, saisi deux fois) et la ville (Paris par défaut).
    - La saisie du mot de passe est masquée quand la console le permet : PowerShell `Read-Host` sous Windows (cmd ou PowerShell), `stty` sous Linux/macOS. Sinon, par exemple dans Git Bash (mintty) ou avec une entrée redirigée, elle reste visible.
    - Un e-mail déjà utilisé est refusé. Aucun mot de passe par défaut n'existe.
-8. **Ouvrir** http://localhost/ultra-shop/
+8. **Catalogue de démonstration** (facultatif, en attendant le générateur de données) :
+   ```
+   C:\xampp\php\php.exe scripts\seed_demo_catalog.php            # 12 produits demo-, rejouable
+   C:\xampp\php\php.exe scripts\seed_demo_catalog.php --purge    # les retire (sauf s'ils sont déjà commandés ou notés)
+   ```
+9. **Ouvrir** http://localhost/ultra-shop/
    - Le `.htaccess` racine redirige vers `public/`.
    - http://localhost/ultra-shop/public/ fonctionne aussi.
    - `mod_rewrite` et `AllowOverride All` doivent être actifs (c'est le cas par défaut dans XAMPP).
@@ -76,12 +87,19 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 
 | URL | Résultat attendu |
 |---|---|
-| `/` | Page d'accueil React (liste des pays livrés, état de l'API) |
+| `/` | Accueil : collection courante et 8 de ses produits en stock |
+| `/shop`, `/shop?category=jeans&size=M&max_price=80` | Boutique : filtres, tri, pagination (l'URL reflète les filtres) |
+| `/products/demo-slim-selvedge-jeans` | Fiche produit : coloris, tailles (rupture grisée), avis, produits liés, ajout au panier |
+| `/cart` | Panier : quantités, code promo, estimation de livraison, total |
 | `/register`, `/login`, `/account` | Inscription, connexion, espace client (pages React) |
 | `/page-inconnue` | Page 404 React |
 | `/api/v1/health` | `{"ok":true,"data":{"db":"up"}}` (503 `{"ok":false,...}` si la base est arrêtée) |
 | `/api/v1/countries` | `{"ok":true,"data":[...]}` (liste vide tant que les données de référence ne sont pas chargées) |
 | `/api/v1/countries/FR/cities` | Villes du pays (liste vide si aucune) |
+| `/api/v1/products?category=jeans&currency=GBP` | Liste paginée : `{"ok":true,"data":[...],"meta":{"page","per_page","total","pages",...}}` |
+| `/api/v1/products/{slug}`, `/api/v1/catalog/filters`, `/api/v1/catalog/home` | Fiche produit, valeurs des filtres, accueil |
+| `/api/v1/currencies` ; `POST /api/v1/currency` | Devises vendues ; choix de la devise (CSRF) |
+| `/api/v1/cart` | Récapitulatif du panier. Modifications (CSRF) : `POST /cart/items`, `PUT` et `DELETE /cart/items/{variantId}`, `DELETE /cart`, `POST` et `DELETE /cart/coupon` |
 | `/api/v1/csrf` | Jeton CSRF à envoyer dans l'en-tête `X-CSRF-Token` de tout POST/PUT/DELETE |
 | `/api/v1/account` | Profil, devise et UTM du client connecté (401 sinon) |
 | `/api/v1/admin/ping` | `{"ok":true,"data":{"status":"ok"}}` pour l'administrateur, 403 pour un client, 401 sinon |
@@ -93,17 +111,27 @@ php scripts/check.php
 ```
 Le script affiche l'état de la base, puis les pays et le nombre de villes de chacun.
 
-Scénario de test manuel de l'authentification : [tests/auth_scenario.md](tests/auth_scenario.md).
+## Tests
+
+Tests automatiques des règles d'argent (Money, répartition des remises, codes promo, frais de port, quantités), en PHP pur, sans base de données :
+```
+php tests/run.php
+```
+Le script affiche `N/N tests passed` et se termine avec le code 1 si un test échoue.
+
+Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md).
 
 ## Débogage
 
 - Les erreurs PHP sont écrites dans `storage/logs/app-AAAA-MM-JJ.log`.
 - Rien n'est affiché dans le navigateur, sauf si `'debug' => true` dans `config/config.php`. Ce réglage est réservé au développement : il affiche le détail de l'erreur sur la page 500.
+- En mode debug, chaque réponse porte l'en-tête `X-Debug-Queries` : le nombre de requêtes SQL exécutées (onglet *Réseau*, ou `curl -I`).
 - Côté React : console du navigateur (F12) et onglet *Réseau* pour les appels `/api/v1`.
 
 ## Sécurité
 
 - `config/config.php` (identifiants de la base), `storage/logs/`, `storage/throttle/`, `frontend/node_modules/` et `public/build/` sont ignorés par git.
-- Les dossiers `app/`, `config/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` refusent tout accès web (`Require all denied`).
+- Les dossiers `app/`, `config/`, `database/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` refusent tout accès web (`Require all denied`).
 - Mots de passe : bcrypt. Jeton CSRF sur tout POST/PUT/DELETE. Blocage de 15 minutes après 5 échecs de connexion (même e-mail, même IP).
+- Panier : la session ne garde que les identifiants de variantes, les quantités et le code promo saisi ; prix, noms et stock sont relus en base. 10 codes promo essayés au plus par session et par 10 minutes.
 - Les pages React se protègent pour l'affichage seulement : les vrais contrôles (connexion, rôle admin) sont faits par l'API PHP.
