@@ -4,18 +4,29 @@ declare(strict_types=1);
 
 /*
  * API JSON, toutes les routes sous /api/v1.
- * Réponses : {"ok":true,"data":...} ou {"ok":false,"error":"..."}.
+ * Réponses : {"ok":true,"data":...} ou {"ok":false,"error":"...","fields":{...}}.
+ * Toute requête POST/PUT/PATCH/DELETE exige l'en-tête X-CSRF-Token (jeton : GET /api/v1/csrf).
  */
 
+use App\Controllers\Api\AuthApiController;
+use App\Controllers\Api\CsrfApiController;
 use App\Controllers\Api\GeoApiController;
 use App\Controllers\Api\HealthApiController;
 use App\Core\Router;
 
 return static function (Router $router): void {
-    $router->group(['prefix' => '/api/v1'], static function (Router $r): void {
+    $router->group(['prefix' => '/api/v1', 'middleware' => ['csrf']], static function (Router $r): void {
         $r->get('/health', [HealthApiController::class, 'show']);
+        $r->get('/csrf', [CsrfApiController::class, 'show']);
 
         $r->get('/countries', [GeoApiController::class, 'countries']);
         $r->get('/countries/{iso:[A-Za-z]{2}}/cities', [GeoApiController::class, 'cities']);
+
+        $r->group(['prefix' => '/auth'], static function (Router $a): void {
+            $a->post('/register', [AuthApiController::class, 'register']);
+            $a->post('/login', [AuthApiController::class, 'login']);
+            $a->post('/logout', [AuthApiController::class, 'logout']);
+            $a->get('/me', [AuthApiController::class, 'me'], ['auth']);
+        });
     });
 };

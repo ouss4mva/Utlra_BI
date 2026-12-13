@@ -40,12 +40,12 @@ final class Response
         return self::rawJson(['ok' => true, 'data' => $data], $status);
     }
 
-    /** Échec : {"ok":false,"error":"..."} (+ "details" facultatif, ex. erreurs de validation) */
-    public static function jsonError(string $message, int $status = 400, ?array $details = null): self
+    /** Échec : {"ok":false,"error":"..."} (+ "fields" : erreurs par champ, ex. validation) */
+    public static function jsonError(string $message, int $status = 400, ?array $fields = null): self
     {
         $payload = ['ok' => false, 'error' => $message];
-        if ($details !== null) {
-            $payload['details'] = $details;
+        if ($fields !== null && $fields !== []) {
+            $payload['fields'] = $fields;
         }
         return self::rawJson($payload, $status);
     }
@@ -57,6 +57,11 @@ final class Response
             $status,
             ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'no-store']
         );
+    }
+
+    public static function text(string $text, int $status = 200): self
+    {
+        return new self($text, $status, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
     /** Redirection ; un chemin interne ("/x") est préfixé par le dossier de base. */

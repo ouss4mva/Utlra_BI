@@ -60,6 +60,40 @@ final class Geo extends Model
         ], $rows);
     }
 
+    /** La ville existe-t-elle dans ce pays (code ISO alpha-2) ? */
+    public function cityBelongsToCountry(int $cityId, string $iso): bool
+    {
+        return $this->fetchValue(
+            'SELECT 1
+               FROM cities ci
+               JOIN countries co ON co.country_id = ci.country_id
+              WHERE ci.city_id = :city_id AND co.iso_code = :iso',
+            ['city_id' => $cityId, 'iso' => strtoupper($iso)]
+        ) !== null;
+    }
+
+    /**
+     * Villes portant ce nom, avec leur pays (script create_admin).
+     * @return list<array{id:int, name:string, country_iso:string, country_name:string}>
+     */
+    public function findCitiesByName(string $name): array
+    {
+        $rows = $this->fetchAll(
+            'SELECT ci.city_id, ci.name, co.iso_code, co.name AS country_name
+               FROM cities ci
+               JOIN countries co ON co.country_id = ci.country_id
+              WHERE ci.name = :name
+              ORDER BY ci.city_id',
+            ['name' => trim($name)]
+        );
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['city_id'],
+            'name' => (string) $r['name'],
+            'country_iso' => (string) $r['iso_code'],
+            'country_name' => (string) $r['country_name'],
+        ], $rows);
+    }
+
     private static function mapCountry(array $r): array
     {
         return [

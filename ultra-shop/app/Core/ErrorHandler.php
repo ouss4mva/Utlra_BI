@@ -97,7 +97,7 @@ final class ErrorHandler
 
         $isApi = $request !== null ? $request->wantsJson() : self::uriLooksLikeApi();
         $response = $isApi
-            ? Response::jsonError($message, $status)
+            ? Response::jsonError($message, $status, $e instanceof HttpException ? $e->getFields() : null)
             : Response::html(self::renderHtml($status, $public, $debug ? $e : null), $status);
 
         if ($e instanceof HttpException) {

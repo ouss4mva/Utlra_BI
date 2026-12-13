@@ -18,7 +18,6 @@ abstract class Controller
     /** @param array<string, mixed> $data */
     protected function view(string $template, array $data = [], int $status = 200, ?string $layout = View::DEFAULT_LAYOUT): Response
     {
-        $data += ['flashes' => Session::pullFlashes()];
         return Response::html(View::render($template, $data, $layout), $status);
     }
 
@@ -27,14 +26,21 @@ abstract class Controller
         return Response::json($data, $status);
     }
 
-    protected function jsonError(string $message, int $status = 400, ?array $details = null): Response
+    protected function jsonError(string $message, int $status = 400, ?array $fields = null): Response
     {
-        return Response::jsonError($message, $status, $details);
+        return Response::jsonError($message, $status, $fields);
     }
 
     protected function redirect(string $to, int $status = 303): Response
     {
         return Response::redirect($to, $status);
+    }
+
+    /** Valeur texte du corps de la requête ("" si absente ou si ce n'est pas un texte). */
+    protected function inputString(string $key): string
+    {
+        $value = $this->request->input($key);
+        return is_string($value) ? $value : '';
     }
 
     protected function notFound(string $message = 'Not Found'): never

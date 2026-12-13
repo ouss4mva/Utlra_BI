@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Middleware\AdminMiddleware;
+use App\Middleware\AuthMiddleware;
+use App\Middleware\CsrfMiddleware;
+use App\Middleware\GuestMiddleware;
+use App\Middleware\UtmMiddleware;
 use Throwable;
 
 /**
@@ -41,7 +46,13 @@ final class App
             self::$basePath = $request->basePath();
             ErrorHandler::setRequest($request);
 
+            self::shareViewData();
             $router = new Router();
+            $router->alias('auth', AuthMiddleware::class);
+            $router->alias('guest', GuestMiddleware::class);
+            $router->alias('admin', AdminMiddleware::class);
+            $router->alias('csrf', CsrfMiddleware::class);
+            $router->alias('utm', UtmMiddleware::class);
             (require self::$root . '/routes/web.php')($router);
             (require self::$root . '/routes/api.php')($router);
 
@@ -54,6 +65,20 @@ final class App
             ob_end_clean();
         }
         $response->send($request?->method() !== 'HEAD');
+    }
+
+    /** Données disponibles dans toutes les vues (y compris les pages d'erreur). */
+    private static function shareViewData(): void
+    {
+        View::share('authUser', static function (): ?array {
+            try {
+                return Auth::user();
+            } catch (Throwable) {
+                return null; // base indisponible : la page (d'erreur) s'affiche quand même
+            }
+        });
+        View::share('csrfToken', static fn (): string => Csrf::token());
+        View::share('flashes', static fn (): array => Session::pullFlashes());
     }
 
     public static function rootPath(string $path = ''): string

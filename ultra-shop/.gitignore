@@ -6,6 +6,10 @@
 /storage/logs/*
 !/storage/logs/.gitkeep
 
+# Compteurs de tentatives de connexion
+/storage/throttle/*
+!/storage/throttle/.gitkeep
+
 # Éditeurs et système
 .idea/
 .vscode/
