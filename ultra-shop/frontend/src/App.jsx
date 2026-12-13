@@ -3,9 +3,11 @@ import { RequireAuth, RequireGuest } from './components/guards.jsx';
 import Layout from './components/Layout.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import CartPage from './pages/CartPage.jsx';
+import CheckoutPage from './pages/CheckoutPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import OrderConfirmationPage from './pages/OrderConfirmationPage.jsx';
 import ProductPage from './pages/ProductPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ShopPage from './pages/ShopPage.jsx';
@@ -29,6 +31,8 @@ export default function App() {
                 {/* Clients connectés */}
                 <Route element={<RequireAuth />}>
                     <Route path="account" element={<AccountPage />} />
+                    <Route path="checkout" element={<CheckoutPage />} />
+                    <Route path="orders/:id/confirmation" element={<OrderConfirmationPage />} />
                 </Route>
 
                 <Route path="*" element={<NotFoundPage />} />

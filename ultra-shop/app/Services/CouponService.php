@@ -88,6 +88,13 @@ final class CouponService
         return $valid;
     }
 
+    /** Code saisi gardé en session (sans le revalider), pour le contrôleur de commande. */
+    public static function sessionCode(): ?string
+    {
+        $code = Session::exists() ? Session::get(self::SESSION_KEY) : null;
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
     public function remove(): void
     {
         if (Session::exists()) {

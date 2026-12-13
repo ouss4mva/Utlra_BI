@@ -31,7 +31,9 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
    ```
    puis renseigner `db.user` et `db.password` (XAMPP par défaut : `root` sans mot de passe).
    La section `shipping` (frais de port par pays et seuils de livraison offerte, en centimes) est déjà remplie.
-   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »).
+   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »). Copier aussi `demo_payments` et `paypal` (prompt 5).
+   - `demo_payments` (`true` par défaut) : affiche la liste *Simulation result* (approved / declined) sur la page de commande. Mettre `false` hors démonstration.
+   - `paypal` : vide = paiements simulés. Pour le **bac à sable PayPal gratuit**, créer un compte sur https://developer.paypal.com, puis *Apps & Credentials* → onglet *Sandbox* → *Create App*, et copier le *Client ID* et le *Secret* dans `paypal.client_id` / `paypal.secret` (jamais dans le dépôt). Les moyens *Card* et *PayPal* passent alors par PayPal : payer avec un compte acheteur de test (*Testing Tools → Sandbox Accounts*) ou une carte Visa / Mastercard de test (*Testing Tools → Card Testing*). Le numéro de carte est saisi chez PayPal, jamais sur Ultra.
 6. **Compiler le frontend** (une fois, puis après chaque modification de `frontend/`) :
    ```
    cd C:\xampp\htdocs\ultra-shop\frontend
@@ -91,6 +93,7 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 | `/shop`, `/shop?category=jeans&size=M&max_price=80` | Boutique : filtres, tri, pagination (l'URL reflète les filtres) |
 | `/products/demo-slim-selvedge-jeans` | Fiche produit : coloris, tailles (rupture grisée), avis, produits liés, ajout au panier |
 | `/cart` | Panier : quantités, code promo, estimation de livraison, total |
+| `/checkout`, `/orders/{id}/confirmation` | Commande (connexion obligatoire) et confirmation (propriétaire seulement, 404 sinon) |
 | `/register`, `/login`, `/account` | Inscription, connexion, espace client (pages React) |
 | `/page-inconnue` | Page 404 React |
 | `/api/v1/health` | `{"ok":true,"data":{"db":"up"}}` (503 `{"ok":false,...}` si la base est arrêtée) |
@@ -99,6 +102,8 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 | `/api/v1/products?category=jeans&currency=GBP` | Liste paginée : `{"ok":true,"data":[...],"meta":{"page","per_page","total","pages",...}}` |
 | `/api/v1/products/{slug}`, `/api/v1/catalog/filters`, `/api/v1/catalog/home` | Fiche produit, valeurs des filtres, accueil |
 | `/api/v1/currencies` ; `POST /api/v1/currency` | Devises vendues ; choix de la devise (CSRF) |
+| `/api/v1/checkout`, `/api/v1/checkout/quote?country=GB` | Jeton de commande et estimation dans la devise du pays de livraison (401 si non connecté) |
+| `POST /api/v1/orders`, `/api/v1/orders/{id}` | Passer commande (CSRF) ; détail d'une commande du client connecté (404 pour celle d'un autre) |
 | `/api/v1/cart` | Récapitulatif du panier. Modifications (CSRF) : `POST /cart/items`, `PUT` et `DELETE /cart/items/{variantId}`, `DELETE /cart`, `POST` et `DELETE /cart/coupon` |
 | `/api/v1/csrf` | Jeton CSRF à envoyer dans l'en-tête `X-CSRF-Token` de tout POST/PUT/DELETE |
 | `/api/v1/account` | Profil, devise et UTM du client connecté (401 sinon) |
@@ -119,7 +124,13 @@ php tests/run.php
 ```
 Le script affiche `N/N tests passed` et se termine avec le code 1 si un test échoue.
 
-Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md).
+Commandes :
+```
+php scripts/test_oversell.php      # deux processus achètent le dernier article : une seule commande réussit
+php scripts/check_integrity.php    # cohérence des commandes pour l'ETL ; code 1 s'il y a une violation
+```
+
+Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md).
 
 ## Débogage
 
@@ -133,5 +144,7 @@ Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalo
 - `config/config.php` (identifiants de la base), `storage/logs/`, `storage/throttle/`, `frontend/node_modules/` et `public/build/` sont ignorés par git.
 - Les dossiers `app/`, `config/`, `database/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` refusent tout accès web (`Require all denied`).
 - Mots de passe : bcrypt. Jeton CSRF sur tout POST/PUT/DELETE. Blocage de 15 minutes après 5 échecs de connexion (même e-mail, même IP).
+- Paiement : aucun numéro de carte n'est demandé, transmis ni enregistré par Ultra (simulation, ou formulaire hébergé par PayPal). Les clés PayPal restent dans `config/config.php`.
+- Commande : verrous `SELECT … FOR UPDATE` et décrément conditionnel du stock (pas de survente), jeton à usage unique contre le double envoi.
 - Panier : la session ne garde que les identifiants de variantes, les quantités et le code promo saisi ; prix, noms et stock sont relus en base. 10 codes promo essayés au plus par session et par 10 minutes.
 - Les pages React se protègent pour l'affichage seulement : les vrais contrôles (connexion, rôle admin) sont faits par l'API PHP.

@@ -220,3 +220,22 @@ button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .summary .summary-note { grid-column: 1 / -1; text-align: left; font-size: .85rem; color: var(--accent); }
 .summary .summary-total { font-weight: 700; font-size: 1.1rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 .button-block { width: 100%; }
+
+/* ---------- Commande ---------- */
+.checkout-form fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; min-width: 0; }
+.checkout-form legend { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .75rem; padding: 0; }
+.payment-methods { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.payment-methods input { position: absolute; opacity: 0; pointer-events: none; }
+.payment-methods .chip:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.paypal-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.paypal-buttons { min-height: 3rem; }
+.summary-note-box { background: var(--soft); border-radius: var(--radius); padding: .6rem .8rem; font-size: .9rem; }
+.checkout-lines { list-style: none; margin: 0; padding: 0; }
+.checkout-lines li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.order-facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; margin: 1.5rem 0; }
+.order-facts dt { font-weight: 600; }
+.order-facts dd { margin: 0; }
+.status { font-weight: 600; }
+.status-paid, .status-delivered { color: var(--ok); }
+.status-cancelled, .status-failed { color: var(--ko); }
+.status-pending { color: var(--accent); }

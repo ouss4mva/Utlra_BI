@@ -33,6 +33,12 @@ final class CartService
     ) {
     }
 
+    /** Lignes du panier en session [variant_id => quantité], pour le contrôleur de commande (sans SQL). */
+    public static function sessionItems(): array
+    {
+        return Session::exists() ? self::items() : [];
+    }
+
     /** Nombre d'articles, lu dans la session seule (badge de l'en-tête) : aucune requête SQL. */
     public static function count(): int
     {

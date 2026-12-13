@@ -20,4 +20,11 @@ final class Currency extends Model
             'rate_to_eur' => (string) $r['rate_to_eur'],
         ], $rows);
     }
+
+    /** Taux courant vers l'EUR, en texte décimal ("1.170000") ; null si la devise n'existe pas. */
+    public function rate(string $code): ?string
+    {
+        $rate = $this->fetchValue('SELECT rate_to_eur FROM currencies WHERE currency_code = :code', ['code' => strtoupper($code)]);
+        return $rate === null ? null : (string) $rate;
+    }
 }

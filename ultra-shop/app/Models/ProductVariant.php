@@ -93,6 +93,82 @@ final class ProductVariant extends Model
         return ['sizes' => $sizes, 'colors' => $colors];
     }
 
+    /**
+     * Verrouille les variantes (SELECT ... FOR UPDATE) dans l'ordre croissant de variant_id, pour que deux
+     * commandes simultanées prennent leurs verrous dans le même ordre (pas de verrou mortel).
+     * Seule la table product_variants est verrouillée. À appeler dans une transaction.
+     * @param list<int> $variantIds
+     * @return array<int, array{id:int, product_id:int, stock_qty:int, is_active:bool}> indexé par variant_id
+     */
+    public function lockForUpdate(array $variantIds): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $variantIds)));
+        sort($ids);
+        [$in, $params] = self::inList($ids, 'v');
+        if ($in === null) {
+            return [];
+        }
+        $rows = $this->fetchAll(
+            "SELECT variant_id, product_id, stock_qty, is_active
+               FROM product_variants
+              WHERE variant_id IN ({$in})
+              ORDER BY variant_id
+                FOR UPDATE",
+            $params
+        );
+        $locked = [];
+        foreach ($rows as $r) {
+            $locked[(int) $r['variant_id']] = [
+                'id' => (int) $r['variant_id'],
+                'product_id' => (int) $r['product_id'],
+                'stock_qty' => (int) $r['stock_qty'],
+                'is_active' => (int) $r['is_active'] === 1,
+            ];
+        }
+        return $locked;
+    }
+
+    /** Retire du stock seulement s'il en reste assez : true si la ligne a changé. */
+    public function decrementStock(int $variantId, int $quantity): bool
+    {
+        return $this->execute(
+            'UPDATE product_variants SET stock_qty = stock_qty - :qty WHERE variant_id = :id AND stock_qty >= :min',
+            ['qty' => $quantity, 'id' => $variantId, 'min' => $quantity]
+        ) === 1;
+    }
+
+    /** Remet du stock (commande annulée). */
+    public function incrementStock(int $variantId, int $quantity): bool
+    {
+        return $this->execute(
+            'UPDATE product_variants SET stock_qty = stock_qty + :qty WHERE variant_id = :id',
+            ['qty' => $quantity, 'id' => $variantId]
+        ) === 1;
+    }
+
+    /**
+     * Libellés "Nom (Coloris, Taille)" de variantes, actives ou non (messages d'erreur).
+     * @param list<int> $variantIds
+     * @return array<int, string>
+     */
+    public function labels(array $variantIds): array
+    {
+        [$in, $params] = self::inList($variantIds, 'v');
+        if ($in === null) {
+            return [];
+        }
+        $labels = [];
+        foreach ($this->fetchAll(
+            "SELECT v.variant_id, p.name, v.color, v.size
+               FROM product_variants v JOIN products p ON p.product_id = v.product_id
+              WHERE v.variant_id IN ({$in})",
+            $params
+        ) as $r) {
+            $labels[(int) $r['variant_id']] = "{$r['name']} ({$r['color']}, {$r['size']})";
+        }
+        return $labels;
+    }
+
     public function create(int $productId, string $sku, string $size, string $color, int $stock, bool $active = true): int
     {
         $this->execute(

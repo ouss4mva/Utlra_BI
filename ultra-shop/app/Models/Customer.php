@@ -86,6 +86,12 @@ final class Customer extends Model
         return $this->db->lastInsertId();
     }
 
+    /** Suppression (scripts de test seulement : clients temporaires sans commande). */
+    public function deleteById(int $id): int
+    {
+        return $this->execute('DELETE FROM customers WHERE customer_id = :id', ['id' => $id]);
+    }
+
     public function updatePasswordHash(int $id, string $hash): void
     {
         $this->execute(
