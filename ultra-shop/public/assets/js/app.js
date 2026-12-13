@@ -41,6 +41,41 @@
     // Exposé pour les futurs scripts de page
     window.Ultra = { baseUrl: baseUrl, api: api };
 
+    // Inscription : pays puis villes en cascade (GET /api/v1/countries/{iso}/cities)
+    var countrySelect = document.querySelector('[data-country-select]');
+    var citySelect = document.querySelector('[data-city-select]');
+    if (countrySelect && citySelect) {
+        var loadCities = function (selected) {
+            var iso = countrySelect.value;
+            citySelect.innerHTML = '';
+            citySelect.appendChild(new Option(iso ? 'Loading cities…' : 'Select a country first', ''));
+            citySelect.disabled = !iso;
+            if (!iso) {
+                return;
+            }
+            api('/countries/' + encodeURIComponent(iso) + '/cities')
+                .then(function (cities) {
+                    citySelect.innerHTML = '';
+                    citySelect.appendChild(new Option(cities.length ? 'Select a city' : 'No city available', ''));
+                    cities.forEach(function (city) {
+                        var option = new Option(city.name, String(city.id));
+                        option.selected = String(city.id) === selected;
+                        citySelect.appendChild(option);
+                    });
+                    citySelect.disabled = false;
+                })
+                .catch(function () {
+                    citySelect.innerHTML = '';
+                    citySelect.appendChild(new Option('Could not load cities', ''));
+                });
+        };
+        countrySelect.addEventListener('change', function () { loadCities(''); });
+        // Formulaire réaffiché sans villes (ou retour arrière du navigateur) : recharger
+        if (countrySelect.value && citySelect.options.length <= 1) {
+            loadCities(citySelect.getAttribute('data-selected') || '');
+        }
+    }
+
     // Indicateur d'état de l'API sur la page d'accueil
     var badge = document.querySelector('[data-health]');
     if (badge) {

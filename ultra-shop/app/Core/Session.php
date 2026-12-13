@@ -35,6 +35,13 @@ final class Session
         session_start();
     }
 
+    /** Une session est-elle ouverte ou annoncée par un cookie ? (évite d'en créer une pour rien) */
+    public static function exists(): bool
+    {
+        return session_status() === PHP_SESSION_ACTIVE
+            || isset($_COOKIE[(string) Config::get('session.name', 'ultra_session')]);
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
         self::start();
@@ -81,6 +88,7 @@ final class Session
             ]);
         }
         session_destroy();
+        unset($_COOKIE[session_name()]);
     }
 
     /** Message flash : type success|error|info */
@@ -93,7 +101,7 @@ final class Session
     /** @return list<array{type:string, message:string}> messages en attente (puis effacés) */
     public static function pullFlashes(): array
     {
-        if (session_status() !== PHP_SESSION_ACTIVE && !isset($_COOKIE[(string) Config::get('session.name', 'ultra_session')])) {
+        if (!self::exists()) {
             return []; // pas de session : inutile d'en créer une
         }
         self::start();

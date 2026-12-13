@@ -40,7 +40,7 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie une page 404/
 |---|---|
 | `public/` | Seul dossier exposé au web : `index.php`, `.htaccess`, `assets/` (css, js, img). |
 | `app/Core/` | Noyau technique, sans règle métier (voir le tableau suivant). |
-| `app/Middleware/` | Filtres exécutés avant un contrôleur (auth, rôle, CSRF...). Contient `MiddlewareInterface`. |
+| `app/Middleware/` | Filtres exécutés avant un contrôleur : `auth`, `guest`, `admin`, `csrf`, `utm` (voir § 6). |
 | `app/Models/` | Accès aux données. **Seul endroit où l'on écrit du SQL.** Un modèle par entité ou domaine (`Geo`, `Product`, `Order`). |
 | `app/Services/` | Règles métier qui touchent plusieurs tables ou demandent une transaction (`CheckoutService`, `CouponService`...). |
 | `app/Controllers/` | Contrôleurs des pages HTML. |
@@ -49,6 +49,8 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie une page 404/
 | `routes/` | `web.php` (pages) et `api.php` (API sous `/api/v1`). |
 | `config/` | `config.example.php` (versionné) ; `config.php` (local, ignoré par git). |
 | `storage/logs/` | Journaux `app-AAAA-MM-JJ.log` (ignorés par git). |
+| `storage/throttle/` | Compteurs d'échecs de connexion, un fichier JSON par couple e-mail + IP (ignorés par git). |
+| `tests/` | Scénarios de test manuels (`auth_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docs/` | Documentation. |
 
@@ -69,8 +71,11 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 | `Response` | `html()`, `json()`, `jsonError()`, `redirect()`, code HTTP, en-têtes de sécurité. |
 | `Database` | Connexion PDO unique et paresseuse, `run($sql, $params)`, `transaction(callable)`. |
 | `Session` | Session sécurisée démarrée à la demande, messages flash. |
-| `Csrf` | Jeton par session, champ `_csrf` ou en-tête `X-CSRF-Token`. |
-| `Validator` | Règles `required|email|max:150`... |
+| `Csrf` | Jeton par session, champ `_csrf` ou en-tête `X-CSRF-Token`, renouvelé à la connexion. |
+| `Validator` | Règles `required|email|max:150|same:x|different:x|min_age:18|raw`... |
+| `Auth` | Client connecté : `check()`, `id()`, `user()`, `isAdmin()`, `currency()`, `login()`, `logout()`. |
+| `Utm` | Capture et lecture des UTM : `Utm::first()` (cookie), `Utm::last()` (session). |
+| `ValidationException`, `AuthException` | Erreurs métier portant un code HTTP (422/409, 401/429) et des messages par champ. |
 | `Money` | Calculs d'argent en centimes entiers. |
 | `ErrorHandler` | Erreurs → 404/500 HTML ou JSON, journalisation. |
 | `Logger`, `HttpException` | Journal fichier ; exception portant un code HTTP. |
@@ -86,7 +91,7 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 2. **Même code pour les pages et l'API.** Les deux familles de contrôleurs appellent les mêmes Models et Services. Exemple : `HomeController` et `GeoApiController` utilisent tous deux `Geo::countries()`.
 3. **Requêtes préparées uniquement**, avec paramètres nommés (`:iso`). Jamais de valeur concaténée dans du SQL.
 4. **Échappement.** Toute sortie HTML passe par `e()`. Seul `$content` (déjà rendu) est affiché brut dans le layout.
-5. **Enveloppe JSON unique.** `{"ok":true,"data":...}` ou `{"ok":false,"error":"message"}`, éventuellement avec `"details"` pour les erreurs de validation. Toujours via `Response::json()` / `Response::jsonError()`.
+5. **Enveloppe JSON unique.** `{"ok":true,"data":...}` ou `{"ok":false,"error":"message"}`, avec `"fields":{"champ":"message"}` pour les erreurs de validation (422) et les conflits (409). Toujours via `Response::json()` / `Response::jsonError()`.
 6. **Argent en centimes entiers (`int`), jamais en `float`.**
    - Lecture : PDO renvoie les `DECIMAL` en texte, donc `Money::toCents($row['price'])`.
    - Écriture : `Money::fromCents($cents)`.
@@ -198,3 +203,74 @@ Exemple : `php scripts/check.php`.
 | `http://localhost/ultra-shop/` (via le `.htaccess` racine) | `/ultra-shop` |
 
 `app.url` dans la configuration force une valeur si la détection ne convient pas (proxy, alias Apache).
+
+## 6. Middlewares
+
+Déclarés par alias dans `App::run()` et appliqués dans les fichiers de routes.
+
+| Alias | Classe | Effet |
+|---|---|---|
+| `utm` | `UtmMiddleware` | Sur les GET de pages : capture les UTM (§ 8). |
+| `csrf` | `CsrfMiddleware` | Sur POST, PUT, PATCH, DELETE (pages **et** API) : jeton obligatoire, sinon **419** (page `errors/419` ou JSON). |
+| `guest` | `GuestMiddleware` | `/login`, `/register` : un client connecté est redirigé vers `/account`. |
+| `auth` | `AuthMiddleware` | Page : redirection vers `/login?next=<chemin>` ; API : **401** JSON. |
+| `admin` | `AdminMiddleware` | **403** (page `errors/403` ou JSON) si le rôle n'est pas `admin`. À placer après `auth`. |
+
+Ordre : toutes les pages passent par `['utm', 'csrf']`, toute l'API par `['csrf']`.
+Les middlewares d'une route s'exécutent dans l'ordre de déclaration : groupe extérieur d'abord.
+
+**Jeton CSRF côté client.**
+- Formulaires : `<?= csrf_field() ?>`.
+- JavaScript : le layout publie `<meta name="csrf-token">`, et `Ultra.api()` l'envoie dans `X-CSRF-Token`.
+- Client API externe : `GET /api/v1/csrf`, puis l'en-tête `X-CSRF-Token` en gardant le cookie de session.
+- Le jeton change à la connexion : `/api/v1/auth/login` et `/register` renvoient le nouveau dans `csrf_token`.
+
+## 7. Authentification
+
+```
+POST /login ─► CsrfMiddleware ─► AuthController::login ─► AuthService::login(email, mot de passe, ip)
+                                                        │  1. LoginThrottleService::lockedFor()  → 429 si bloqué
+                                                        │  2. Customer::findByEmail()
+                                                        │  3. password_verify() (hash factice si e-mail inconnu)
+                                                        │     échec → recordFailure() → 401 "Invalid email or password"
+                                                        │              (5e échec consécutif → 429, blocage 15 min)
+                                                        │  4. password_needs_rehash() → Customer::updatePasswordHash()
+                                                        │  5. Auth::login(id) : session_regenerate_id(true),
+                                                        │     session['customer_id'] = id, nouveau jeton CSRF
+                                                        ▼
+                                  redirection vers next (chemin interne validé) ou /account
+```
+
+**Règles d'authentification**
+- **Mêmes services partout.** Pages (`AuthController`), API (`Api\AuthApiController`) et CLI (`scripts/create_admin.php`) appellent `AuthService`.
+- **Session.** Elle ne contient que `customer_id`. `Auth::user()` relit le client en base une fois par requête, si bien qu'un changement de rôle s'applique immédiatement.
+- **Profil exposé.** Il passe toujours par `Customer::publicProfile()`, qui retire `password_hash`. `findWithGeo()` ajoute la ville, le pays (`country_iso`) et la devise (`currency_code`).
+- **Devise.** `Auth::currency()` renvoie la devise du pays du client connecté, ou `EUR` pour un visiteur.
+- **Inscription.** `AuthService::register()` :
+  - valide (Validator, plus le pays existant et la ville du pays, via `Geo`) ;
+  - refuse un e-mail existant (409) ;
+  - hache avec `PASSWORD_BCRYPT` ;
+  - insère avec `role='customer'`, et `first_utm_*` issus de `Utm::first()`, jamais du formulaire ;
+  - connecte le client.
+- **Redirection `next`.** Elle n'est acceptée que si c'est un chemin interne commençant par un seul `/` (`Request::safeInternalPath`). Sinon, redirection vers `/account`.
+- **Limitation des tentatives.** `LoginThrottleService` écrit un fichier `storage/throttle/sha1(email|ip).json` (verrou `flock`).
+  - Un succès remet le compteur à zéro.
+  - Des échecs plus vieux que 15 minutes ne comptent plus.
+- **Erreurs.**
+  - Côté API, `ValidationException` et `AuthException` deviennent du JSON dans l'ErrorHandler (422, 409, 401, 429, avec `fields`).
+  - Côté pages, le contrôleur les intercepte et réaffiche le formulaire avec les messages et la saisie, jamais les mots de passe.
+
+## 8. Gestion des UTM
+
+| | Première visite | Dernière visite |
+|---|---|---|
+| Stockage | cookie `ultra_utm_first` (JSON, 90 jours, httponly, SameSite=Lax) | session `utm_last` |
+| Écriture | seulement si le cookie n'existe pas encore | à chaque GET de page qui contient au moins un `utm_*` (les trois valeurs sont remplacées) |
+| Lecture | `Utm::first()` | `Utm::last()` |
+| Usage | `customers.first_utm_source`, `first_utm_campaign` à l'inscription | `orders.utm_source`, `utm_medium`, `utm_campaign` à la commande (prompt suivant) |
+
+Nettoyage de chaque valeur, à l'écriture **et** à la lecture (le cookie vient du client) :
+- passage en minuscules ;
+- seuls les lettres, chiffres, `.`, `-` et `_` sont gardés ;
+- 100 caractères au maximum ;
+- une valeur vide devient `null`.

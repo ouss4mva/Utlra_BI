@@ -17,6 +17,11 @@ final class View
 
     private static ?string $viewsDir = null;
 
+    /** @var array<string, mixed> données partagées par toutes les vues (valeur ou Closure évaluée une fois) */
+    private static array $shared = [];
+    /** @var array<string, mixed> */
+    private static array $resolved = [];
+
     public static function init(string $viewsDir): void
     {
         self::$viewsDir = rtrim($viewsDir, '/\\');
@@ -28,7 +33,7 @@ final class View
      */
     public static function render(string $template, array $data = [], ?string $layout = self::DEFAULT_LAYOUT): string
     {
-        $data += ['appName' => (string) Config::get('app.name', 'Ultra')]; // données communes
+        $data += self::sharedData() + ['appName' => (string) Config::get('app.name', 'Ultra')];
         $content = self::renderFile($template, $data);
         if ($layout === null) {
             return $content;
@@ -43,6 +48,27 @@ final class View
     public static function partial(string $template, array $data = []): string
     {
         return self::renderFile($template, $data);
+    }
+
+    /**
+     * Donnée disponible dans toutes les vues ; une Closure n'est évaluée qu'au premier rendu.
+     *   View::share('authUser', fn () => Auth::user());
+     */
+    public static function share(string $key, mixed $value): void
+    {
+        self::$shared[$key] = $value;
+        unset(self::$resolved[$key]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function sharedData(): array
+    {
+        foreach (self::$shared as $key => $value) {
+            if (!array_key_exists($key, self::$resolved)) {
+                self::$resolved[$key] = $value instanceof \Closure ? $value() : $value;
+            }
+        }
+        return self::$resolved;
     }
 
     public static function exists(string $template): bool

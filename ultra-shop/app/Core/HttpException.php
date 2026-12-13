@@ -7,15 +7,20 @@ namespace App\Core;
 use RuntimeException;
 
 /**
- * Erreur HTTP volontaire (404, 403, 405...) : affichée telle quelle, non journalisée.
+ * Erreur HTTP volontaire (404, 403, 419...) : affichée telle quelle, non journalisée.
+ * $fields porte les erreurs par champ (validation), renvoyées en JSON sous "fields".
  */
-final class HttpException extends RuntimeException
+class HttpException extends RuntimeException
 {
-    /** @param array<string, string> $headers */
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, string> $fields
+     */
     public function __construct(
         private readonly int $status,
         string $message = '',
         private readonly array $headers = [],
+        private readonly array $fields = [],
     ) {
         parent::__construct($message !== '' ? $message : Response::statusText($status), $status);
     }
@@ -34,5 +39,11 @@ final class HttpException extends RuntimeException
     public function getHeaders(): array
     {
         return $this->headers;
+    }
+
+    /** @return array<string, string> */
+    public function getFields(): array
+    {
+        return $this->fields;
     }
 }
