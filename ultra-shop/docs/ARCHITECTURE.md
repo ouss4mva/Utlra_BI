@@ -56,13 +56,14 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour 
 | `app/Views/` | `spa.php` (coquille React), `layouts/main.php` et `errors/` (404 de fichier, 405, 500). |
 | `routes/` | `api.php` (API sous `/api/v1`, chargé en premier) et `web.php` (une seule route : la coquille React). |
 | `config/` | `config.example.php` (versionné) ; `config.php` (local, ignoré par git). |
+| `database/` | `ultra_reference_data.sql` : données de référence (devises, pays, villes, catégories, collections, coupons), rejouable. La structure reste `ultra_oltp.sql`. |
 | `storage/logs/` | Journaux `app-AAAA-MM-JJ.log` (ignorés par git). |
 | `storage/throttle/` | Compteurs d'échecs de connexion, un fichier JSON par couple e-mail + IP (ignorés par git). |
 | `tests/` | Scénarios de test manuels (`auth_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docs/` | Documentation. |
 
-Les dossiers `app/`, `config/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` contiennent un `.htaccess` `Require all denied` :
+Les dossiers `app/`, `config/`, `database/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` contiennent un `.htaccess` `Require all denied` :
 même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 
 ### Classes du noyau (`app/Core`)
@@ -78,7 +79,7 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 | `View` | Rendu d'une vue PHP (coquille React, pages d'erreur) ; `View::partial()`. |
 | `Vite` | Balises du frontend : modules du serveur Vite en développement, sinon fichiers de `public/build` lus dans le manifest. |
 | `Response` | `html()`, `json()`, `jsonError()`, `redirect()`, code HTTP, en-têtes de sécurité. |
-| `Database` | Connexion PDO unique et paresseuse, `run($sql, $params)`, `transaction(callable)`. |
+| `Database` | Connexion PDO unique et paresseuse, `run($sql, $params)`, `transaction(callable)`, `queryCount()` (en-tête `X-Debug-Queries` en mode debug). |
 | `Session` | Session sécurisée démarrée à la demande. |
 | `Csrf` | Jeton par session, en-tête `X-CSRF-Token` (ou champ `_csrf`), renouvelé à la connexion. |
 | `Validator` | Règles `required|email|max:150|same:x|different:x|min_age:18|raw`... |
@@ -319,3 +320,70 @@ Navigateur ─► main.jsx ─► React Router ─► RequireAuth ─► Account
 - **Production** : `npm run build` écrit `public/build/assets/*.js|css` et `public/build/.vite/manifest.json`. `Core\Vite` lit le manifest pour trouver le fichier de l'entrée `src/main.jsx`.
 - **Développement** : avec `frontend.dev_server` renseigné, la coquille charge les modules depuis `npm run dev` (`@vite/client`, préambule React Refresh, `src/main.jsx`). On continue d'ouvrir l'URL PHP : même origine pour la session et le CSRF, capture des UTM conservée.
 - La coquille est envoyée avec `Cache-Control: no-store`, car elle contient le jeton CSRF et le profil du client.
+
+## 10. Catalogue
+
+```
+ShopPage / ProductPage / HomePage (React)
+   │  GET /api/v1/products?…&currency=EUR   /products/{slug}   /catalog/filters   /catalog/home
+   ▼
+Api\CatalogApiController ──► CurrencyContext::resolve(?currency)   (sans ?currency : devise courante)
+   │
+   ▼
+CatalogService  search() · detail() · filters() · home() · normalize()
+   │
+   ▼
+Product · ProductVariant · Price · Category · Collection · Review   (seul endroit avec du SQL)
+```
+
+**Devise courante (`Services\CurrencyContext`).**
+- `current()` : choix du visiteur en session (`POST /api/v1/currency`, CSRF) s'il est dans la table `currencies` ; sinon la devise du pays du client connecté (`Auth::currency()`) ; sinon EUR.
+- `resolve($code)` : devise demandée explicitement par l'API (`?currency=GBP`), sans toucher à la session ; code inconnu → 422.
+- La coquille transmet la devise courante et la liste des devises à React (`boot.currency`, `boot.currencies`). React envoie `?currency=` à chaque appel du catalogue, ce qui recharge les prix quand le visiteur change de devise.
+
+**Règle des prix.**
+- Un produit n'est visible (liste, fiche, accueil, produits liés) que s'il est actif **et** a un prix dans la devise courante : jointure sur `product_prices` avec cette devise. Aucune conversion à la volée.
+- Les montants sortent en centimes avec leur texte : `{"amount":7900,"currency":"EUR","formatted":"€79.00"}`. React affiche `formatted` et ne calcule jamais d'argent.
+- `Money::format()` utilise une table fixe de symboles (€, £, $) devant le montant, deux décimales, point décimal. `currencies.symbol` contient le code et n'est pas utilisé pour l'affichage.
+- `min_price` / `max_price` sont exprimés dans la devise affichée : `max_price=80` vaut 80 € en EUR et 80 £ en GBP.
+
+**Filtres (`CatalogService::normalize`).** Une valeur invalide n'est jamais une erreur : elle est ignorée ou bornée.
+
+| Paramètre | Règle |
+|---|---|
+| `category` | slug ; une famille inclut ses sous-catégories (`c.slug = :x OR famille.slug = :x`) |
+| `collection` | `collection_id` entier positif |
+| `gender` | `women`, `men`, `unisex`, `kids` |
+| `size`, `color` | portés par **une même** variante active |
+| `min_price`, `max_price` | décimal à 2 chiffres au plus, dans la devise affichée ; inversés si min > max |
+| `q` | recherche dans le nom, 100 caractères ; `%`, `_` et `!` échappés (`LIKE … ESCAPE '!'`) |
+| `sort` | liste blanche `Product::SORTS` (`newest`, `price_asc`, `price_desc`) ; autre valeur → `newest`. La valeur reçue n'entre jamais dans le SQL. |
+| `page`, `per_page` | page ≥ 1 ; `per_page` 12 par défaut, borné à 48 |
+
+**Nombre de requêtes (fixe, quel que soit le nombre de produits).** Mesuré avec `X-Debug-Queries` :
+
+| Appel | Requêtes | Détail |
+|---|---|---|
+| `GET /api/v1/products` | 3 (2 si aucun résultat) | devises, `COUNT(*)`, page de produits (prix et `in_stock` dans la même requête) |
+| `GET /api/v1/products/{slug}` | 6 | devises, produit + prix, variantes, note moyenne, 5 derniers avis, 4 produits liés |
+| `GET /api/v1/catalog/home` | 3 | devises, collection courante, 8 produits |
+| `GET /api/v1/catalog/filters` | 3 | catégories, collections, tailles et coloris |
+
+Un client connecté ajoute une requête (son profil, `Auth::user()`). Aucune requête n'est exécutée dans une boucle ; les listes d'identifiants passent par `IN (:p0, :p1, …)` (`Model::inList`).
+
+**Stock.** Le stock exact ne quitte jamais les Services :
+- liste : `in_stock` (au moins une variante active avec un stock > 0), pastille *Sold out* sinon ;
+- fiche : pour chaque coloris et chaque taille, `available` (stock > 0) et `low_stock` (stock de 1 à 3).
+
+**Contrat pour le panier et la commande.** Montants en centimes ; `stock_qty` réservé aux Services.
+
+| Méthode | Renvoie |
+|---|---|
+| `ProductVariant::findActiveWithPrice(int $variantId, string $currency)` | `{id, product_id, sku, size, color, stock_qty, name, slug, image_url, unit_cost_eur, price}`, ou `null` si la variante ou le produit est inactif, ou sans prix dans cette devise |
+| `ProductVariant::findActiveByIds(array $ids, string $currency)` | une requête ; tableau `variant_id => ligne` (même forme). Variante absente = inactive ou supprimée ; `price` = `null` si pas de prix dans cette devise |
+| `ProductVariant::listByProduct(int $productId)` | variantes actives `{id, sku, size, color, stock_qty}` |
+| `Price::forProducts(array $productIds, string $currency)` | une requête ; `product_id => centimes` (produit absent = pas de prix) |
+| `Price::set(int $productId, string $currency, int $cents)` | crée ou remplace un prix |
+
+**Données de démonstration.** `scripts/seed_demo_catalog.php` crée 12 produits `demo-` en passant uniquement par les Models (une transaction par produit) : 8 sous-catégories, 4 collections, tailles XS à XL (S à XXL pour les vestes), 2 à 3 coloris, prix EUR / GBP / USD, une veste entièrement en rupture, un manteau en stock faible, et quelques tailles en rupture ailleurs. `--purge` supprime prix, variantes et produits `demo-`, sauf ceux qui ont une ligne de commande ou un avis (clé étrangère sans cascade).
+

@@ -28,6 +28,11 @@ export function setCsrfToken(token) {
     }
 }
 
+/** Jeton courant (champ caché d'un formulaire). */
+export function getCsrfToken() {
+    return csrfToken;
+}
+
 /** Appelé sur un 401 (session expirée) : l'AuthProvider oublie le client. */
 export function setUnauthorizedHandler(handler) {
     onUnauthorized = handler;
@@ -65,7 +70,7 @@ async function send(path, { method = 'GET', body, signal } = {}) {
         // corps vide ou non JSON
     }
     if (payload?.ok === true) {
-        return payload.data;
+        return payload;
     }
     throw new ApiError(
         payload?.error || `Request failed (${response.status})`,
@@ -75,11 +80,19 @@ async function send(path, { method = 'GET', body, signal } = {}) {
     );
 }
 
-/**
- * Appel de l'API : renvoie "data" ou lève une ApiError.
- * 419 (session expirée, jeton périmé) : nouveau jeton puis un seul nouvel essai.
- */
+/** Appel de l'API : renvoie "data" ou lève une ApiError. */
 export async function api(path, options = {}) {
+    return (await request(path, options)).data;
+}
+
+/** Comme api(), pour une liste paginée : renvoie { data, meta }. */
+export async function apiWithMeta(path, options = {}) {
+    const { data, meta = null } = await request(path, options);
+    return { data, meta };
+}
+
+/** Enveloppe complète. 419 (session expirée, jeton périmé) : nouveau jeton puis un seul nouvel essai. */
+async function request(path, options) {
     try {
         return await send(path, options);
     } catch (error) {
@@ -92,8 +105,8 @@ export async function api(path, options = {}) {
         if (error.status !== 419) {
             throw error;
         }
-        const { token } = await send('/csrf');
-        setCsrfToken(token);
+        const { data } = await send('/csrf');
+        setCsrfToken(data.token);
         return send(path, options);
     }
 }

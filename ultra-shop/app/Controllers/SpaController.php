@@ -11,6 +11,7 @@ use App\Core\Csrf;
 use App\Core\ErrorHandler;
 use App\Core\Response;
 use App\Core\Vite;
+use App\Services\CurrencyContext;
 use Throwable;
 
 /**
@@ -28,8 +29,11 @@ final class SpaController extends Controller
         }
 
         $user = null;
+        $currency = ['current' => CurrencyContext::DEFAULT, 'available' => []];
         try {
             $user = Auth::user();
+            $context = new CurrencyContext();
+            $currency = ['current' => $context->current(), 'available' => $context->available()];
         } catch (Throwable $e) {
             ErrorHandler::report($e); // base indisponible : la page s'affiche, l'API répondra 503/500
         }
@@ -43,6 +47,8 @@ final class SpaController extends Controller
                 'basePath' => $this->request->basePath(),
                 'csrfToken' => Csrf::token(),
                 'user' => $user, // profil public, jamais password_hash
+                'currency' => $currency['current'],
+                'currencies' => $currency['available'],
             ],
         ], 200, null)->withHeader('Cache-Control', 'no-store');
     }

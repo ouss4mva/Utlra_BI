@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { asset, boot } from '../boot.js';
+import CurrencySelect from './CurrencySelect.jsx';
 
 export default function Header() {
     const { user, logout } = useAuth();
@@ -25,10 +26,10 @@ export default function Header() {
                 </Link>
                 <ul className="nav-links">
                     <li><NavLink className="nav-link" to="/" end>Home</NavLink></li>
-                    {/* Activé avec le catalogue */}
-                    <li><span className="nav-link is-disabled" aria-disabled="true" title="Coming soon">Shop</span></li>
+                    <li><NavLink className="nav-link" to="/shop">Shop</NavLink></li>
                 </ul>
                 <ul className="nav-links nav-user">
+                    <li><CurrencySelect /></li>
                     {user ? (
                         <>
                             <li className="nav-hello">Hi, {user.first_name}</li>

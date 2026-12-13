@@ -34,10 +34,14 @@ final class Response
         return new self($html, $status, ['Content-Type' => 'text/html; charset=utf-8']);
     }
 
-    /** Succès : {"ok":true,"data":...} */
-    public static function json(mixed $data = null, int $status = 200): self
+    /** Succès : {"ok":true,"data":...} (+ "meta" : pagination d'une liste) */
+    public static function json(mixed $data = null, int $status = 200, ?array $meta = null): self
     {
-        return self::rawJson(['ok' => true, 'data' => $data], $status);
+        $payload = ['ok' => true, 'data' => $data];
+        if ($meta !== null) {
+            $payload['meta'] = $meta;
+        }
+        return self::rawJson($payload, $status);
     }
 
     /** Échec : {"ok":false,"error":"..."} (+ "fields" : erreurs par champ, ex. validation) */

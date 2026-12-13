@@ -21,9 +21,9 @@ abstract class Controller
         return Response::html(View::render($template, $data, $layout), $status);
     }
 
-    protected function json(mixed $data = null, int $status = 200): Response
+    protected function json(mixed $data = null, int $status = 200, ?array $meta = null): Response
     {
-        return Response::json($data, $status);
+        return Response::json($data, $status, $meta);
     }
 
     protected function jsonError(string $message, int $status = 400, ?array $fields = null): Response

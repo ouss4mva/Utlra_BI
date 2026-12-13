@@ -5,7 +5,9 @@ import AccountPage from './pages/AccountPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import ProductPage from './pages/ProductPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import ShopPage from './pages/ShopPage.jsx';
 
 /** Pages de l'application. Toute URL hors /api est servie par PHP avec la même coquille. */
 export default function App() {
@@ -13,6 +15,8 @@ export default function App() {
         <Routes>
             <Route element={<Layout />}>
                 <Route index element={<HomePage />} />
+                <Route path="shop" element={<ShopPage />} />
+                <Route path="products/:slug" element={<ProductPage />} />
 
                 {/* Visiteurs uniquement */}
                 <Route element={<RequireGuest />}>
