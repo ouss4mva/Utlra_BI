@@ -4,9 +4,11 @@ import { api } from '../api/client.js';
 import Alert from '../components/Alert.jsx';
 import { ProductGrid } from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
+import ReviewForm from '../components/ReviewForm.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useShop } from '../shop/ShopContext.jsx';
+import { formatDate } from '../utils/format.js';
 import NotFoundPage from './NotFoundPage.jsx';
 
 /** "★★★★☆" pour une note sur 5 */
@@ -174,11 +176,17 @@ function ProductDetail({ product }) {
 
             <section className="panel">
                 <h2>Reviews</h2>
+                {/* Client connecté ayant reçu ce produit : son avis (pré-rempli s'il existe) */}
+                {product.my_review?.can_review && (
+                    <div className="my-review">
+                        <ReviewForm productId={product.id} review={product.my_review.review} />
+                    </div>
+                )}
                 {product.reviews.length === 0 && <p className="muted">No reviews yet.</p>}
                 <ul className="reviews">
                     {product.reviews.map((r, i) => (
                         <li key={i}>
-                            <p><span className="stars" aria-label={`${r.rating} out of 5`}>{stars(r.rating)}</span> <strong>{r.author}</strong> <span className="muted">· {r.created_at.slice(0, 10)}</span></p>
+                            <p><span className="stars" aria-label={`${r.rating} out of 5`}>{stars(r.rating)}</span> <strong>{r.author}</strong> <span className="muted">· {formatDate(r.created_at)}</span></p>
                             {r.comment && <p>{r.comment}</p>}
                         </li>
                     ))}

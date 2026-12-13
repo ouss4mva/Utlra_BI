@@ -59,6 +59,8 @@ final class Database
                 PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::ATTR_STRINGIFY_FETCHES => false,
                 PDO::ATTR_TIMEOUT => 5,
+                // Session MySQL en UTC, comme PHP (App::bootstrap) : NOW() et CURRENT_TIMESTAMP en UTC
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'",
             ]);
         } catch (PDOException $e) {
             // Nouvelle exception sans "previous" : la trace d'origine contiendrait le mot de passe

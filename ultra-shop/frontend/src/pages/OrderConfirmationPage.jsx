@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 import Alert from '../components/Alert.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
+import { formatDateTime } from '../utils/format.js';
 import NotFoundPage from './NotFoundPage.jsx';
 
 const STATUS_LABELS = {
@@ -43,11 +44,11 @@ export default function OrderConfirmationPage() {
                 <dt>Payment</dt>
                 <dd>
                     {METHOD_LABELS[order.payment?.method] ?? '—'} · <span className={`status status-${order.payment?.status}`}>{STATUS_LABELS[order.payment?.status] ?? '—'}</span>
-                    {order.payment?.paid_at && <span className="muted"> ({order.payment.paid_at})</span>}
+                    {order.payment?.paid_at && <span className="muted"> ({formatDateTime(order.payment.paid_at)})</span>}
                 </dd>
                 <dt>Delivery address</dt>
                 <dd>{order.address.line}, {order.address.postal_code} {order.address.city}, {order.address.country}</dd>
-                <dt>Ordered on</dt><dd>{order.ordered_at}</dd>
+                <dt>Ordered on</dt><dd>{formatDateTime(order.ordered_at)}</dd>
             </dl>
 
             <div className="panel">
@@ -69,7 +70,7 @@ export default function OrderConfirmationPage() {
                     <dt className="summary-total">Total ({order.currency})</dt><dd className="summary-total">{order.total.formatted}</dd>
                 </dl>
             </div>
-            <p><Link to="/shop">Continue shopping</Link></p>
+            <p><Link to={`/account/orders/${order.id}`}>View this order in your account</Link> · <Link to="/shop">Continue shopping</Link></p>
         </section>
     );
 }

@@ -58,8 +58,8 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour 
 | `config/` | `config.example.php` (versionné) ; `config.php` (local, ignoré par git). |
 | `database/` | `ultra_reference_data.sql` : données de référence (devises, pays, villes, catégories, collections, coupons), rejouable. La structure reste `ultra_oltp.sql`. |
 | `storage/logs/` | Journaux `app-AAAA-MM-JJ.log` (ignorés par git). |
-| `storage/throttle/` | Compteurs d'échecs de connexion, un fichier JSON par couple e-mail + IP (ignorés par git). |
-| `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`, `checkout_scenario.md`). |
+| `storage/throttle/` | Compteurs d'échecs (connexion : un fichier par couple e-mail + IP ; changement de mot de passe : un par client), ignorés par git. |
+| `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`, `checkout_scenario.md`, `account_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docs/` | Documentation. |
 
@@ -79,7 +79,8 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 | `View` | Rendu d'une vue PHP (coquille React, pages d'erreur) ; `View::partial()`. |
 | `Vite` | Balises du frontend : modules du serveur Vite en développement, sinon fichiers de `public/build` lus dans le manifest. |
 | `Response` | `html()`, `json()`, `jsonError()`, `redirect()`, code HTTP, en-têtes de sécurité. |
-| `Database` | Connexion PDO unique et paresseuse, `run($sql, $params)`, `transaction(callable)`, `queryCount()` (en-tête `X-Debug-Queries` en mode debug). |
+| `Database` | Connexion PDO unique et paresseuse (session MySQL en UTC), `run($sql, $params)`, `transaction(callable)`, `queryCount()` (en-tête `X-Debug-Queries` en mode debug). |
+| `Clock` | Dates UTC : `now()`, `fromDb()`, `iso()` (DATETIME → `2026-12-13T10:05:00Z` pour l'API). |
 | `Session` | Session sécurisée démarrée à la demande. |
 | `Csrf` | Jeton par session, en-tête `X-CSRF-Token` (ou champ `_csrf`), renouvelé à la connexion. |
 | `Validator` | Règles `required|email|max:150|same:x|different:x|min_age:18|raw`... |
@@ -128,6 +129,12 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
     - `declare(strict_types=1);` en tête de **chaque** fichier PHP.
     - Commentaires en français, interface en anglais, tables et colonnes en anglais (celles de `ultra_oltp.sql`, qui fait référence).
     - React : un composant par fichier `.jsx` en PascalCase (`LoginPage.jsx`), hooks en `useXxx.js`, pages suffixées `Page`.
+12. **Fuseau horaire : UTC partout.**
+    - PHP : `date_default_timezone_set('UTC')` dans `App::bootstrap()` (imposé, plus de réglage `app.timezone`).
+    - MySQL : `SET time_zone = '+00:00'` à chaque connexion (`PDO::MYSQL_ATTR_INIT_COMMAND` dans `Database::connect()`). `NOW()`, `CURRENT_TIMESTAMP` et les colonnes `created_at` / `updated_at` sont donc en UTC, comparables aux dates calculées en PHP (fenêtre de retour).
+    - L'API renvoie les dates en ISO 8601 avec `Z` (`Clock::iso()`) ; le navigateur les affiche dans le fuseau du client.
+    - `php scripts/check.php` affiche les deux fuseaux et l'écart entre l'heure PHP et `NOW()`.
+    - Une requête lancée à la main dans le client `mysql` est dans le fuseau du serveur : commencer par `SET time_zone = '+00:00';` ou utiliser `UTC_TIMESTAMP()`.
 
 ## 4. Recettes
 
@@ -306,7 +313,7 @@ Les UTM sont lus dans l'URL de la page d'arrivée, quand PHP sert la coquille. U
 | `src/auth/AuthContext.jsx` | `useAuth()` : `user`, `isAdmin`, `login`, `register`, `logout`, `refresh`. |
 | `src/hooks/` | `useApi(path)` (lecture GET avec annulation), `usePageTitle(title)`. |
 | `src/components/` | `Layout`, `Header`, `Footer`, `Field` (libellé + erreur accessibles), `Alert`, `guards.jsx`. |
-| `src/pages/` | Une page par route : `HomePage`, `LoginPage`, `RegisterPage`, `AccountPage`, `NotFoundPage`. |
+| `src/pages/` | Une page par route : `HomePage`, `ShopPage`, `ProductPage`, `CartPage`, `CheckoutPage`, `LoginPage`, `RegisterPage`, `NotFoundPage`… ; `pages/account/` : espace client (`AccountLayout` et ses pages, voir § 13). |
 | `src/styles/app.css` | Feuille de style unique. |
 
 **Chargement d'une page**
@@ -314,7 +321,7 @@ Les UTM sont lus dans l'URL de la page d'arrivée, quand PHP sert la coquille. U
 ```
 GET /account ─► routes/web.php ─► [utm] ─► SpaController::show
                   └─► spa.php : <div id="root"> + données de démarrage (JSON) + <script> de Vite::assets()
-Navigateur ─► main.jsx ─► React Router ─► RequireAuth ─► AccountPage ─► api('/account') ─► GET /api/v1/account
+Navigateur ─► main.jsx ─► React Router ─► RequireAuth ─► AccountLayout ─► OverviewPage ─► api('/account') ─► GET /api/v1/account
 ```
 
 - **Production** : `npm run build` écrit `public/build/assets/*.js|css` et `public/build/.vite/manifest.json`. `Core\Vite` lit le manifest pour trouver le fichier de l'entrée `src/main.jsx`.
@@ -554,4 +561,82 @@ Le premier contact reste dans `customers.first_utm_*`. **Appareil** : `DeviceDet
   - ligne sans `unit_cost_eur` (NULL ou 0) ;
   - en plus : commande sans ligne, sans paiement, montant du paiement ≠ total.
 - `scripts/test_oversell.php` : deux processus `proc_open` partent au même instant sur une variante à stock 1. Une seule commande doit réussir, le stock final doit valoir 0, et l'autre processus doit recevoir « … is out of stock. ».
+
+## 13. Espace client : profil, commandes, retours, avis
+
+```
+pages React /account/*  (AccountLayout : Overview, Profile, Orders, Returns, Password)
+   │ GET  /api/v1/account                       PUT /api/v1/account/profile     PUT /api/v1/account/password
+   │ GET  /api/v1/account/orders?status=&page=  GET /api/v1/account/orders/{id} POST /api/v1/account/orders/{id}/cancel
+   │ GET  /api/v1/account/returns               POST /api/v1/account/returns    POST /api/v1/account/reviews
+   ▼
+Api\AccountApiController · AccountOrderApiController · ReturnApiController · ReviewApiController
+   │  seuls à lire la session : Auth::id(), Clock::now() passés en paramètres
+   ▼
+AccountService · OrderService · ReturnService · ReviewService
+   ▼
+Customer · Order · OrderItem · OrderReturn · Review · Shipment · Payment · Geo      (tout le SQL)
+```
+
+Tout est derrière `AuthMiddleware` (401 pour un visiteur, CSRF sur PUT et POST). Les pages sont des pages React qui appellent l'API ; il n'y a pas de formulaire PHP.
+
+**Autorisations : uniquement les données du client connecté.**
+- Le client vient toujours de la session (`Auth::id()`), jamais de l'URL ni du corps de la requête.
+- Chaque lecture et chaque écriture filtre par `customer_id` dans le SQL : `Order::findForCustomer`, `Order::listByCustomer`, `OrderReturn::lockItemForUpdate` (jointure `orders.customer_id`), `OrderReturn::listByCustomer`, `Review::customerReceivedProduct`.
+- Une ressource d'un autre client répond **404, jamais 403** : on ne révèle pas qu'elle existe. Il en va de même d'un produit jamais reçu pour un avis.
+
+**Profil (`AccountService::updateProfile`).**
+- Liste blanche : `first_name`, `last_name`, `phone`, `gender`, `birth_date` (18 ans et plus), `marketing_opt_in`, `city_id` (avec `country`, et la ville doit être dans ce pays). Elle est appliquée deux fois : dans le service (seuls ces champs partent vers le modèle) et dans `Customer::updateProfile` (constante `PROFILE_COLUMNS` ; les noms de colonnes ne viennent jamais de l'entrée).
+- `role`, `password_hash`, `email`, `loyalty_tier`, `first_utm_source`, `first_utm_campaign` et `created_at` sont ignorés s'ils sont envoyés.
+- C'est un remplacement complet, comme un PUT : un champ facultatif absent devient NULL.
+- **Changer de ville met à jour `customers.city_id` : le client déménage.** `updated_at` change tout seul (`ON UPDATE CURRENT_TIMESTAMP`), seulement si une valeur change. Les commandes gardent `orders.ship_city_id` : l'historique des livraisons ne bouge pas.
+- La devise d'achat suit le nouveau pays (`Auth::forgetCache()` puis relecture).
+- L'e-mail n'est pas modifiable (limite assumée).
+
+**Mot de passe (`AccountService::changePassword`).**
+- Champs : `current_password` (obligatoire, vérifié), puis `password` (8 caractères minimum, différent de l'e-mail sans tenir compte de la casse, et différent de l'ancien, vérifié par `password_verify`), puis `password_confirmation`.
+- Limitation des échecs : 5 échecs sur l'ancien mot de passe entraînent un blocage de 15 minutes (429 avec `Retry-After`). C'est le même `LoginThrottleService` qu'au prompt 2, avec une clé `password-change|<customer_id>` (un fichier JSON). Une erreur de format du nouveau mot de passe ne compte pas comme un échec. La connexion elle-même n'est pas bloquée.
+- Après le changement, le contrôleur appelle `Auth::login()` : `session_regenerate_id(true)` et un nouveau jeton CSRF, renvoyé dans `csrf_token`.
+
+**Annulation par le client (`OrderService::cancelByCustomer`).**
+- Seulement si `orders.status = 'pending'`, `payments.status = 'pending'` **et** le moyen est `bank_transfer` ou `cash_on_delivery`. C'est un choix validé : une commande carte ou PayPal en attente est une fenêtre PayPal ouverte ou abandonnée, que l'admin traitera.
+- L'annulation appelle `OrderService::cancelUnpaid` : commande `cancelled`, paiement `failed`, stock et utilisation du code rendus, avec des UPDATE conditionnels. Si l'admin a encaissé entre-temps, rien n'est annulé (409).
+- Refus : 409 avec le motif (« This order has been paid or processed and can no longer be cancelled. »).
+
+**Retours (`ReturnService`).**
+- **Éligibilité** (`lineEligibility`, fonction pure, « maintenant » en paramètre) :
+  - la commande est `delivered` ;
+  - `shipments.delivered_at` existe ;
+  - `maintenant <= delivered_at + returns.window_days` (30 par défaut, dans `config.php`). La limite exacte est encore acceptée ; une seconde plus tard, non.
+- **Quantité retournable** = `order_items.quantity` − somme des quantités des retours non rejetés (`requested`, `approved`, `received`, `refunded`). La demande porte sur 1 à cette quantité ; le motif est obligatoire parmi les 6 valeurs de l'ENUM.
+- **Remboursement** (`computeRefund`, fonction pure, centimes entiers) :
+  - net de la ligne = `quantity × unit_price − discount_amount` (remise déjà répartie par `DiscountAllocator` au prompt 4) ;
+  - si la demande reprend tout ce qui reste de la ligne : remboursement = net − remboursements déjà demandés (retours non rejetés) ;
+  - sinon : `plancher(net × quantité demandée / quantity)` (division entière, sans flottant) ;
+  - la somme des remboursements d'une ligne ne dépasse donc jamais son net, et le dernier retour la complète exactement. Exemple : 2 × 49,99 avec une remise de 1,01, soit un net de 98,97 : un premier retour de 49,48, puis un second de 49,49 ;
+  - les frais de port ne sont pas remboursés.
+- **Création, dans une transaction :**
+  1. `OrderReturn::lockItemForUpdate` : `SELECT … FROM order_items JOIN orders … WHERE order_item_id = ? AND customer_id = ? FOR UPDATE`. Une seconde demande simultanée sur la même ligne attend ici.
+  2. Relecture verrouillante (`FOR UPDATE`) des quantités et des remboursements déjà demandés : la dernière version validée, pas un instantané ancien.
+  3. Contrôles, calcul, puis `INSERT` avec `status = 'requested'` ; `refund_amount` en devise de la commande ; `refunded_at` NULL, `requested_at` et `updated_at` posés par la base.
+- Le client ne change jamais le statut d'un retour : c'est l'admin (prompt 7).
+- `scripts/test_return_race.php` lance deux processus sur la même ligne de 2 articles : un seul retour est créé. Sans les verrous, les deux passent et 4 articles sont « retournés » (vérifié en retirant les `FOR UPDATE`).
+
+**Avis (`ReviewService`).**
+- Autorisé seulement si le client a une commande `delivered` contenant une variante du produit (`Review::customerReceivedProduct`). Sinon, 404.
+- Note entière de 1 à 5. Commentaire facultatif, 1000 caractères au plus (comptés en caractères, `mb_strlen`) ; vide, il devient NULL.
+- Un avis par client et par produit : `INSERT … ON DUPLICATE KEY UPDATE rating, comment` sur `uq_reviews_customer_product`. Une nouvelle soumission met à jour l'avis existant (201 à la création, 200 à la mise à jour).
+- Le commentaire est stocké tel quel et affiché par React, donc échappé (pas de `dangerouslySetInnerHTML`).
+- Formulaire : dans le détail d'une commande livrée (un par produit), et sur la fiche produit si `my_review.can_review` (pré-rempli avec l'avis actuel). `my_review` est ajouté à `GET /api/v1/products/{slug}` pour un client connecté, et vaut `null` pour un visiteur.
+
+**Lectures, en un nombre fixe de requêtes.**
+- `Order::listByCustomer` : 2 requêtes (total, puis page avec le nombre d'articles en sous-requête). 10 par page, filtre facultatif par statut (statut inconnu : 422).
+- `Order::findForCustomer` : 3 requêtes (commande, paiement et expédition en jointures ; lignes avec quantités retournées et montants remboursés en sous-requêtes ; retours de la commande). Le détail ajoute 1 requête pour les avis du client sur ces produits. Le compte est le même pour 1 ou 30 lignes (en-tête `X-Debug-Queries`).
+- `OrderReturn::listByCustomer` : 2 requêtes, 20 par page.
+
+**Contrôles ajoutés à `scripts/check_integrity.php`.**
+- Ligne avec plus d'articles retournés (retours non rejetés) que commandés.
+- Ligne dont les remboursements non rejetés dépassent le net.
+- Retour sur une ligne dont la commande n'est pas `delivered`.
+- Avis d'un client qui n'a jamais reçu le produit.
 

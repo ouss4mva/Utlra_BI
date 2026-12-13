@@ -22,4 +22,14 @@ final class Health extends Model
             return false;
         }
     }
+
+    /**
+     * Fuseau de la session MySQL et heure de la base (contrôle UTC de scripts/check.php).
+     * @return array{time_zone:string, now:string}
+     */
+    public function clock(): array
+    {
+        $row = $this->fetchOne('SELECT @@session.time_zone AS tz, NOW() AS now_utc') ?? ['tz' => '', 'now_utc' => ''];
+        return ['time_zone' => (string) $row['tz'], 'now' => (string) $row['now_utc']];
+    }
 }

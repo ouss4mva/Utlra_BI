@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Response;
 use App\Services\CatalogService;
 use App\Services\CurrencyContext;
+use App\Services\ReviewService;
 
 /**
  * Catalogue public. ?currency=GBP choisit la devise des prix sans modifier la session
@@ -23,11 +25,16 @@ final class CatalogApiController extends Controller
         return $this->json($result['items'], 200, $result['meta'] + ['currency' => $currency, 'filters' => $result['filters']]);
     }
 
-    /** GET /api/v1/products/{slug} */
+    /** GET /api/v1/products/{slug} ; my_review = null pour un visiteur */
     public function show(string $slug): Response
     {
         $product = (new CatalogService())->detail($slug, $this->currency());
-        return $product === null ? $this->notFound('Product not found') : $this->json($product);
+        if ($product === null) {
+            $this->notFound('Product not found');
+        }
+        // Client connecté : peut-il noter ce produit, et son avis actuel (formulaire pré-rempli)
+        $product['my_review'] = Auth::check() ? (new ReviewService())->forCustomer((int) Auth::id(), (int) $product['id']) : null;
+        return $this->json($product);
     }
 
     /** GET /api/v1/catalog/filters */

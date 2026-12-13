@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 
-/** Pagination : liens qui gardent tous les filtres de l'URL et ne changent que "page". */
-export default function Pagination({ meta, searchParams }) {
+/** Pagination : liens qui gardent tous les filtres de l'URL et ne changent que "page". basePath : page cible. */
+export default function Pagination({ meta, searchParams, basePath = '/shop' }) {
     if (!meta || meta.pages <= 1) {
         return null;
     }
@@ -10,7 +10,7 @@ export default function Pagination({ meta, searchParams }) {
         if (page === 1) params.delete('page');
         else params.set('page', String(page));
         const qs = params.toString();
-        return qs ? `/shop?${qs}` : '/shop';
+        return qs ? `${basePath}?${qs}` : basePath;
     };
 
     const pages = [];

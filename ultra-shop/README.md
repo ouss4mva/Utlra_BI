@@ -31,7 +31,8 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
    ```
    puis renseigner `db.user` et `db.password` (XAMPP par défaut : `root` sans mot de passe).
    La section `shipping` (frais de port par pays et seuils de livraison offerte, en centimes) est déjà remplie.
-   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »). Copier aussi `demo_payments` et `paypal` (prompt 5).
+   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »). Copier aussi `demo_payments` et `paypal` (prompt 5), puis `returns` (prompt 6). La ligne `'timezone'` de la section `app` peut être supprimée : l'application est désormais toujours en UTC.
+   - `returns.window_days` (30 par défaut) : délai de retour en jours après la livraison.
    - `demo_payments` (`true` par défaut) : affiche la liste *Simulation result* (approved / declined) sur la page de commande. Mettre `false` hors démonstration.
    - `paypal` : vide = paiements simulés. Pour le **bac à sable PayPal gratuit**, créer un compte sur https://developer.paypal.com, puis *Apps & Credentials* → onglet *Sandbox* → *Create App*, et copier le *Client ID* et le *Secret* dans `paypal.client_id` / `paypal.secret` (jamais dans le dépôt). Les moyens *Card* et *PayPal* passent alors par PayPal : payer avec un compte acheteur de test (*Testing Tools → Sandbox Accounts*) ou une carte Visa / Mastercard de test (*Testing Tools → Card Testing*). Le numéro de carte est saisi chez PayPal, jamais sur Ultra.
 6. **Compiler le frontend** (une fois, puis après chaque modification de `frontend/`) :
@@ -94,7 +95,8 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 | `/products/demo-slim-selvedge-jeans` | Fiche produit : coloris, tailles (rupture grisée), avis, produits liés, ajout au panier |
 | `/cart` | Panier : quantités, code promo, estimation de livraison, total |
 | `/checkout`, `/orders/{id}/confirmation` | Commande (connexion obligatoire) et confirmation (propriétaire seulement, 404 sinon) |
-| `/register`, `/login`, `/account` | Inscription, connexion, espace client (pages React) |
+| `/register`, `/login` | Inscription, connexion (pages React) |
+| `/account`, `/account/profile`, `/account/password`, `/account/orders`, `/account/orders/{id}`, `/account/returns` | Espace client : vue d'ensemble, profil (pays puis ville), mot de passe, commandes (filtre, 10 par page), détail avec annulation, retour par ligne et avis, retours |
 | `/page-inconnue` | Page 404 React |
 | `/api/v1/health` | `{"ok":true,"data":{"db":"up"}}` (503 `{"ok":false,...}` si la base est arrêtée) |
 | `/api/v1/countries` | `{"ok":true,"data":[...]}` (liste vide tant que les données de référence ne sont pas chargées) |
@@ -106,7 +108,10 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 | `POST /api/v1/orders`, `/api/v1/orders/{id}` | Passer commande (CSRF) ; détail d'une commande du client connecté (404 pour celle d'un autre) |
 | `/api/v1/cart` | Récapitulatif du panier. Modifications (CSRF) : `POST /cart/items`, `PUT` et `DELETE /cart/items/{variantId}`, `DELETE /cart`, `POST` et `DELETE /cart/coupon` |
 | `/api/v1/csrf` | Jeton CSRF à envoyer dans l'en-tête `X-CSRF-Token` de tout POST/PUT/DELETE |
-| `/api/v1/account` | Profil, devise et UTM du client connecté (401 sinon) |
+| `/api/v1/account` | Vue d'ensemble : profil, 3 dernières commandes, retours en cours, devise, UTM (401 si non connecté) |
+| `PUT /api/v1/account/profile`, `PUT /api/v1/account/password` | Profil (liste blanche : role, email, palier… ignorés) ; mot de passe (ancien obligatoire, 5 échecs → 15 min) |
+| `/api/v1/account/orders?status=delivered&page=2`, `/api/v1/account/orders/{id}`, `POST …/{id}/cancel` | Commandes du client ; détail ; annulation d'un virement ou paiement à la livraison non réglé. Commande d'un autre client : 404 |
+| `/api/v1/account/returns`, `POST /api/v1/account/returns`, `POST /api/v1/account/reviews` | Retours (`order_item_id`, `quantity`, `reason`) ; avis (`product_id`, `rating`, `comment`) |
 | `/api/v1/admin/ping` | `{"ok":true,"data":{"status":"ok"}}` pour l'administrateur, 403 pour un client, 401 sinon |
 | `/api/v1/inconnu` | `{"ok":false,"error":"Not Found"}` avec le code 404 |
 
@@ -114,11 +119,11 @@ En ligne de commande :
 ```
 php scripts/check.php
 ```
-Le script affiche l'état de la base, puis les pays et le nombre de villes de chacun.
+Le script affiche l'état de la base, le fuseau de PHP et de la session MySQL (tous deux UTC), puis les pays et le nombre de villes de chacun.
 
 ## Tests
 
-Tests automatiques des règles d'argent (Money, répartition des remises, codes promo, frais de port, quantités), en PHP pur, sans base de données :
+Tests automatiques des règles d'argent (Money, répartition des remises, codes promo, frais de port, quantités, remboursements des retours) et de la fenêtre de retour de 30 jours, en PHP pur, sans base de données :
 ```
 php tests/run.php
 ```
@@ -127,10 +132,11 @@ Le script affiche `N/N tests passed` et se termine avec le code 1 si un test éc
 Commandes :
 ```
 php scripts/test_oversell.php      # deux processus achètent le dernier article : une seule commande réussit
-php scripts/check_integrity.php    # cohérence des commandes pour l'ETL ; code 1 s'il y a une violation
+php scripts/test_return_race.php   # deux demandes de retour simultanées sur la même ligne : une seule passe
+php scripts/check_integrity.php    # cohérence des commandes, retours et avis pour l'ETL ; code 1 s'il y a une violation
 ```
 
-Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md).
+Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md), [espace client](tests/account_scenario.md).
 
 ## Débogage
 
@@ -146,5 +152,7 @@ Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalo
 - Mots de passe : bcrypt. Jeton CSRF sur tout POST/PUT/DELETE. Blocage de 15 minutes après 5 échecs de connexion (même e-mail, même IP).
 - Paiement : aucun numéro de carte n'est demandé, transmis ni enregistré par Ultra (simulation, ou formulaire hébergé par PayPal). Les clés PayPal restent dans `config/config.php`.
 - Commande : verrous `SELECT … FOR UPDATE` et décrément conditionnel du stock (pas de survente), jeton à usage unique contre le double envoi.
+- Espace client : toute lecture et écriture est filtrée par le client connecté (`customer_id` de la session) ; la ressource d'un autre client répond 404. Profil en liste blanche. Retours créés sous verrou (`SELECT … FOR UPDATE` sur la ligne de commande). Changement de mot de passe : ancien mot de passe exigé, 5 échecs → blocage 15 minutes, nouvelle session.
+- Dates : PHP et la session MySQL sont en UTC ; l'API renvoie des dates ISO 8601 (`…Z`).
 - Panier : la session ne garde que les identifiants de variantes, les quantités et le code promo saisi ; prix, noms et stock sont relus en base. 10 codes promo essayés au plus par session et par 10 minutes.
 - Les pages React se protègent pour l'affichage seulement : les vrais contrôles (connexion, rôle admin) sont faits par l'API PHP.
