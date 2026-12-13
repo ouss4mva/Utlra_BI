@@ -30,4 +30,10 @@ return [
     'session' => [
         'name' => 'ultra_session',
     ],
+
+    'frontend' => [
+        // Développement avec `npm run dev` (rechargement à chaud) : 'http://localhost:5173'
+        // Vide = fichiers compilés de public/build (`npm run build`)
+        'dev_server' => '',
+    ],
 ];

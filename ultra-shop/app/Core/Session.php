@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace App\Core;
 
 /**
- * Session PHP sécurisée, démarrée à la première utilisation (jamais en CLI),
- * avec messages flash (lus une seule fois).
+ * Session PHP sécurisée, démarrée à la première utilisation (jamais en CLI).
  */
 final class Session
 {
-    private const FLASH_KEY = '_flash';
-
     public static function start(): void
     {
         if (session_status() === PHP_SESSION_ACTIVE || PHP_SAPI === 'cli') {
@@ -89,24 +86,5 @@ final class Session
         }
         session_destroy();
         unset($_COOKIE[session_name()]);
-    }
-
-    /** Message flash : type success|error|info */
-    public static function flash(string $type, string $message): void
-    {
-        self::start();
-        $_SESSION[self::FLASH_KEY][] = ['type' => $type, 'message' => $message];
-    }
-
-    /** @return list<array{type:string, message:string}> messages en attente (puis effacés) */
-    public static function pullFlashes(): array
-    {
-        if (!self::exists()) {
-            return []; // pas de session : inutile d'en créer une
-        }
-        self::start();
-        $messages = $_SESSION[self::FLASH_KEY] ?? [];
-        unset($_SESSION[self::FLASH_KEY]);
-        return is_array($messages) ? $messages : [];
     }
 }

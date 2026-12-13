@@ -1,4 +1,4 @@
-/* Ultra : feuille de style principale */
+/* Ultra : feuille de style de l'application React (importée par src/main.jsx) */
 :root {
     --ink: #111;
     --paper: #fff;
@@ -84,7 +84,6 @@ a { color: inherit; }
 /* Navigation : espace client */
 .nav-user { align-items: center; gap: 1rem; }
 .nav-hello { color: var(--muted); }
-.inline-form { display: inline; margin: 0; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; font-weight: 500; cursor: pointer; text-decoration: underline; color: inherit; }
 .button-small { padding: .4rem .9rem; font-size: .9rem; }
 button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
@@ -110,3 +109,8 @@ button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; margin: 0; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; }
+
+/* États interactifs (React) */
+.nav-link.active { text-decoration: underline; text-underline-offset: .35em; }
+.button:disabled, .link-button:disabled { opacity: .6; cursor: progress; }
+.field select:disabled { background: var(--soft); }

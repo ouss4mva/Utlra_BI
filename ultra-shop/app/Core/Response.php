@@ -111,7 +111,10 @@ final class Response
     public function send(bool $withBody = true): void
     {
         if (!headers_sent()) {
-            http_response_code($this->status);
+            // Ligne de statut complète : sinon Apache transforme les codes non standard (419) en 500
+            $protocol = (string) ($_SERVER['SERVER_PROTOCOL'] ?? '');
+            $protocol = preg_match('#^HTTP/\d(\.\d)?$#', $protocol) ? $protocol : 'HTTP/1.1';
+            header(sprintf('%s %d %s', $protocol, $this->status, self::statusText($this->status)), true, $this->status);
             // En-têtes de sécurité par défaut
             $defaults = [
                 'X-Content-Type-Options' => 'nosniff',

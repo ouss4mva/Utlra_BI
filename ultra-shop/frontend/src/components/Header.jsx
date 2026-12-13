@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { asset, boot } from '../boot.js';
+
+export default function Header() {
+    const { user, logout } = useAuth();
+    const navigate = useNavigate();
+    const [leaving, setLeaving] = useState(false);
+
+    // Accueil d'abord : une page protégée ne doit pas renvoyer vers /login pendant la déconnexion
+    async function handleLogout() {
+        setLeaving(true);
+        navigate('/');
+        await logout();
+        setLeaving(false);
+    }
+
+    return (
+        <header className="site-header">
+            <nav className="container nav" aria-label="Main">
+                <Link className="logo" to="/" aria-label={`${boot.appName} home`}>
+                    <img src={asset('img/logo.svg')} alt="" width="28" height="28" />
+                    <span>ULTRA</span>
+                </Link>
+                <ul className="nav-links">
+                    <li><NavLink className="nav-link" to="/" end>Home</NavLink></li>
+                    {/* Activé avec le catalogue */}
+                    <li><span className="nav-link is-disabled" aria-disabled="true" title="Coming soon">Shop</span></li>
+                </ul>
+                <ul className="nav-links nav-user">
+                    {user ? (
+                        <>
+                            <li className="nav-hello">Hi, {user.first_name}</li>
+                            <li><NavLink className="nav-link" to="/account">Account</NavLink></li>
+                            <li>
+                                <button type="button" className="link-button" onClick={handleLogout} disabled={leaving}>
+                                    Logout
+                                </button>
+                            </li>
+                        </>
+                    ) : (
+                        <>
+                            <li><NavLink className="nav-link" to="/login">Login</NavLink></li>
+                            <li><Link className="button button-small" to="/register">Register</Link></li>
+                        </>
+                    )}
+                </ul>
+            </nav>
+        </header>
+    );
+}

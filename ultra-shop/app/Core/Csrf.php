@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Core;
 
 /**
- * Jeton CSRF par session. Vérifié depuis le champ "_csrf" ou l'en-tête X-CSRF-Token.
- * (Pas encore branché : un middleware l'appliquera aux POST/PUT/DELETE.)
+ * Jeton CSRF par session. Vérifié par CsrfMiddleware depuis l'en-tête X-CSRF-Token
+ * (ou le champ "_csrf" d'un formulaire classique).
  */
 final class Csrf
 {
@@ -22,12 +22,6 @@ final class Csrf
             Session::set(self::SESSION_KEY, $token);
         }
         return $token;
-    }
-
-    /** Champ caché à placer dans chaque formulaire POST. */
-    public static function field(): string
-    {
-        return '<input type="hidden" name="' . self::FIELD . '" value="' . e(self::token()) . '">';
     }
 
     public static function verify(Request $request): bool

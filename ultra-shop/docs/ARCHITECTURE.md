@@ -3,14 +3,16 @@
 Application e-commerce de la marque fictive **Ultra** (5 pays, EUR / GBP / USD).
 Ses données (base `ultra_oltp`) alimentent ensuite l'entrepôt de données via l'ETL Pentaho.
 
-PHP 8.1+, PDO, MVC maison sans framework ni Composer.
+- **Backend** : PHP 8.1+, PDO, MVC maison sans framework ni Composer. Il ne sert que deux choses : l'API JSON `/api/v1` et une coquille HTML unique.
+- **Frontend** : application React (JavaScript/JSX, React Router), dans `frontend/`, compilée par Vite dans `public/build/`.
 
 ## 1. Les couches
 
 ```
- Navigateur / client API / script CLI
-            │
-            ▼
+ Navigateur (React)          client API / curl           script CLI
+     │  GET /n'importe-quelle-page        │                    │
+     │  fetch /api/v1/...                 │                    │
+     ▼                                    ▼                    │
  public/index.php ─── contrôleur frontal unique (web)       scripts/bootstrap.php (CLI)
             │                                                        │
             ▼                                                        │
@@ -18,8 +20,9 @@ PHP 8.1+, PDO, MVC maison sans framework ni Composer.
             │
             ▼
  Core\Request ──► Core\Router ──► [Middlewares] ──► Controller / Api\Controller
-                   routes/web.php                          │
-                   routes/api.php                          ▼
+                   routes/api.php  (/api/v1, JSON)         │
+                   routes/web.php  (toute autre URL :      ▼
+                                    coquille React)
                                               Services (règles métier, transactions)
                                                            │
                                                            ▼
@@ -29,24 +32,29 @@ PHP 8.1+, PDO, MVC maison sans framework ni Composer.
                                               Core\Database (PDO) ──► MySQL ultra_oltp
             ┌──────────────────────────────────────────────┘
             ▼
- Core\Response : html() via View + layout  │  json() {"ok":...}  │  redirect()
+ Core\Response : json() {"ok":...}  │  html() (coquille spa.php, pages d'erreur)
 ```
 
-Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie une page 404/500 ou du JSON selon l'URL.
+Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour `/api/...` et une page HTML minimale sinon.
+
+**Qui fait quoi.**
+- PHP détient toutes les règles : validation, authentification, rôles, CSRF, UTM, calculs. React n'en duplique aucune ; il affiche les messages renvoyés par l'API.
+- React gère l'affichage, la navigation (React Router) et l'état de l'interface. Ses gardes (`RequireAuth`, `RequireGuest`) ne servent qu'à l'affichage : la protection réelle est le middleware PHP de chaque endpoint.
 
 ## 2. Rôle de chaque dossier
 
 | Dossier | Rôle |
 |---|---|
-| `public/` | Seul dossier exposé au web : `index.php`, `.htaccess`, `assets/` (css, js, img). |
+| `public/` | Seul dossier exposé au web : `index.php`, `.htaccess`, `assets/` (images, `css/error.css` des pages d'erreur PHP), `build/` (frontend compilé, ignoré par git). |
+| `frontend/` | Application React (voir § 9). `npm run build` écrit dans `public/build/`. |
 | `app/Core/` | Noyau technique, sans règle métier (voir le tableau suivant). |
 | `app/Middleware/` | Filtres exécutés avant un contrôleur : `auth`, `guest`, `admin`, `csrf`, `utm` (voir § 6). |
 | `app/Models/` | Accès aux données. **Seul endroit où l'on écrit du SQL.** Un modèle par entité ou domaine (`Geo`, `Product`, `Order`). |
 | `app/Services/` | Règles métier qui touchent plusieurs tables ou demandent une transaction (`CheckoutService`, `CouponService`...). |
-| `app/Controllers/` | Contrôleurs des pages HTML. |
-| `app/Controllers/Api/` | Contrôleurs de l'API JSON `/api/v1`. |
-| `app/Views/` | Gabarits PHP : `layouts/`, `partials/`, pages, `errors/`. |
-| `routes/` | `web.php` (pages) et `api.php` (API sous `/api/v1`). |
+| `app/Controllers/` | `SpaController` : renvoie la coquille HTML de React pour toute URL hors `/api`. |
+| `app/Controllers/Api/` | Contrôleurs de l'API JSON `/api/v1`. C'est là que se trouvent tous les contrôleurs métier. |
+| `app/Views/` | `spa.php` (coquille React), `layouts/main.php` et `errors/` (404 de fichier, 405, 500). |
+| `routes/` | `api.php` (API sous `/api/v1`, chargé en premier) et `web.php` (une seule route : la coquille React). |
 | `config/` | `config.example.php` (versionné) ; `config.php` (local, ignoré par git). |
 | `storage/logs/` | Journaux `app-AAAA-MM-JJ.log` (ignorés par git). |
 | `storage/throttle/` | Compteurs d'échecs de connexion, un fichier JSON par couple e-mail + IP (ignorés par git). |
@@ -54,7 +62,7 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie une page 404/
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docs/` | Documentation. |
 
-Les dossiers `app/`, `config/`, `routes/`, `scripts/` et `storage/` contiennent un `.htaccess` `Require all denied` :
+Les dossiers `app/`, `config/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` contiennent un `.htaccess` `Require all denied` :
 même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 
 ### Classes du noyau (`app/Core`)
@@ -67,11 +75,12 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 | `Request` | Méthode (avec `_method` pour PUT/DELETE depuis un formulaire), chemin relatif au dossier de base, query, corps JSON ou formulaire, en-têtes, IP, `isApi()`. |
 | `Router` | GET/POST/PUT/PATCH/DELETE, paramètres `{slug}` ou `{id:\d+}`, groupes (préfixe + middlewares), 404 et 405. |
 | `Controller` | Base des contrôleurs : `view()`, `json()`, `jsonError()`, `redirect()`, `notFound()`. |
-| `View` | Rendu d'une vue dans un layout ; `View::partial()`. |
+| `View` | Rendu d'une vue PHP (coquille React, pages d'erreur) ; `View::partial()`. |
+| `Vite` | Balises du frontend : modules du serveur Vite en développement, sinon fichiers de `public/build` lus dans le manifest. |
 | `Response` | `html()`, `json()`, `jsonError()`, `redirect()`, code HTTP, en-têtes de sécurité. |
 | `Database` | Connexion PDO unique et paresseuse, `run($sql, $params)`, `transaction(callable)`. |
-| `Session` | Session sécurisée démarrée à la demande, messages flash. |
-| `Csrf` | Jeton par session, champ `_csrf` ou en-tête `X-CSRF-Token`, renouvelé à la connexion. |
+| `Session` | Session sécurisée démarrée à la demande. |
+| `Csrf` | Jeton par session, en-tête `X-CSRF-Token` (ou champ `_csrf`), renouvelé à la connexion. |
 | `Validator` | Règles `required|email|max:150|same:x|different:x|min_age:18|raw`... |
 | `Auth` | Client connecté : `check()`, `id()`, `user()`, `isAdmin()`, `currency()`, `login()`, `logout()`. |
 | `Utm` | Capture et lecture des UTM : `Utm::first()` (cookie), `Utm::last()` (session). |
@@ -79,18 +88,18 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 | `Money` | Calculs d'argent en centimes entiers. |
 | `ErrorHandler` | Erreurs → 404/500 HTML ou JSON, journalisation. |
 | `Logger`, `HttpException` | Journal fichier ; exception portant un code HTTP. |
-| `helpers.php` | Fonctions globales `e()`, `url()`, `asset()`, `csrf_field()`. |
+| `helpers.php` | Fonctions globales `e()`, `url()`, `asset()`. |
 
 ## 3. Règles
 
 1. **Séparation stricte.**
    - Aucun SQL hors de `app/Models`.
    - Aucune règle métier dans les contrôleurs ni dans les vues.
-   - Un contrôleur lit la requête, appelle Services ou Models, puis renvoie une vue ou du JSON.
-   - Une vue n'affiche que les variables qu'on lui passe.
-2. **Même code pour les pages et l'API.** Les deux familles de contrôleurs appellent les mêmes Models et Services. Exemple : `HomeController` et `GeoApiController` utilisent tous deux `Geo::countries()`.
+   - Aucune règle métier dans React : il appelle l'API et affiche ce qu'elle renvoie (données, messages, erreurs par champ).
+   - Un contrôleur lit la requête, appelle Services ou Models, puis renvoie du JSON.
+2. **Une seule porte d'entrée pour les données : l'API.** React, curl et tout autre client passent par `/api/v1`. Les scripts CLI appellent directement les mêmes Services et Models (ex. `create_admin.php` → `AuthService`).
 3. **Requêtes préparées uniquement**, avec paramètres nommés (`:iso`). Jamais de valeur concaténée dans du SQL.
-4. **Échappement.** Toute sortie HTML passe par `e()`. Seul `$content` (déjà rendu) est affiché brut dans le layout.
+4. **Échappement.** Dans les vues PHP, toute sortie HTML passe par `e()` (seul `$content`, déjà rendu, est affiché brut dans le layout). Dans React, le JSX échappe tout seul ; `dangerouslySetInnerHTML` est interdit.
 5. **Enveloppe JSON unique.** `{"ok":true,"data":...}` ou `{"ok":false,"error":"message"}`, avec `"fields":{"champ":"message"}` pour les erreurs de validation (422) et les conflits (409). Toujours via `Response::json()` / `Response::jsonError()`.
 6. **Argent en centimes entiers (`int`), jamais en `float`.**
    - Lecture : PDO renvoie les `DECIMAL` en texte, donc `Money::toCents($row['price'])`.
@@ -105,8 +114,9 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 8. **Erreurs.**
    - `display_errors` est toujours désactivé.
    - Les erreurs 5xx sont journalisées dans `storage/logs`.
-   - Une URL de page reçoit une page HTML, une URL `/api/...` reçoit du JSON.
+   - Une URL `/api/...` reçoit du JSON. Une URL de page reçoit la coquille React (qui affiche sa propre 404) ; PHP ne rend une page d'erreur HTML que pour un fichier absent (`/x.css`), une méthode refusée (405) ou une erreur serveur (500).
    - Le détail technique n'apparaît sur la page que si `app.debug = true`.
+   - Le statut est envoyé avec une ligne complète (`HTTP/1.1 419 Page Expired`) : sinon Apache transforme les codes non standard en 500.
 9. **Aucun secret dans le dépôt** : tout est dans `config/config.php`, ignoré par git.
 10. **CLI.** `scripts/bootstrap.php` charge Autoloader, Config, ErrorHandler et Database (à la première requête), sans requête web.
 11. **Nommage.**
@@ -116,27 +126,9 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
     - Contrôleurs suffixés `Controller` (`ApiController` pour l'API).
     - `declare(strict_types=1);` en tête de **chaque** fichier PHP.
     - Commentaires en français, interface en anglais, tables et colonnes en anglais (celles de `ultra_oltp.sql`, qui fait référence).
+    - React : un composant par fichier `.jsx` en PascalCase (`LoginPage.jsx`), hooks en `useXxx.js`, pages suffixées `Page`.
 
 ## 4. Recettes
-
-### Ajouter une page HTML (route + contrôleur + vue)
-
-1. Route dans `routes/web.php` :
-   ```php
-   $router->get('/products/{slug}', [ProductController::class, 'show']);
-   ```
-2. Contrôleur `app/Controllers/ProductController.php`. Les paramètres de route arrivent en arguments nommés, avec le même nom que dans la route :
-   ```php
-   final class ProductController extends Controller
-   {
-       public function show(string $slug): Response
-       {
-           $product = (new Product())->findBySlug($slug) ?? $this->notFound();
-           return $this->view('products/show', ['title' => $product['name'], 'product' => $product]);
-       }
-   }
-   ```
-3. Vue `app/Views/products/show.php`. Elle commence par `declare(strict_types=1);` et affiche tout avec `e()`.
 
 ### Ajouter un endpoint d'API (route + contrôleur)
 
@@ -144,11 +136,31 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
    ```php
    $r->get('/products/{slug}', [ProductApiController::class, 'show']);
    ```
-2. Contrôleur `app/Controllers/Api/ProductApiController.php`, qui appelle le même modèle que la page :
+2. Contrôleur `app/Controllers/Api/ProductApiController.php`. Les paramètres de route arrivent en arguments nommés, avec le même nom que dans la route :
    ```php
-   return $this->json($product);                         // {"ok":true,"data":{...}}
-   return $this->jsonError('Product not found', 404);    // {"ok":false,"error":"..."}
+   final class ProductApiController extends Controller
+   {
+       public function show(string $slug): Response
+       {
+           $product = (new Product())->findBySlug($slug) ?? $this->notFound();  // 404 JSON
+           return $this->json($product);                                         // {"ok":true,"data":{...}}
+       }
+   }
    ```
+
+### Ajouter une page React
+
+Aucune route PHP à ajouter : toute URL hors `/api` reçoit déjà la coquille.
+1. Composant `frontend/src/pages/ProductPage.jsx`, qui lit ses données avec `useApi` :
+   ```jsx
+   export default function ProductPage() {
+       const { slug } = useParams();
+       const { data, error, loading } = useApi(`/products/${encodeURIComponent(slug)}`);
+       ...
+   }
+   ```
+2. Route dans `frontend/src/App.jsx` : `<Route path="products/:slug" element={<ProductPage />} />`, à l'intérieur de `RequireAuth` si la page est réservée aux clients connectés.
+3. Écriture (POST, PUT, DELETE) : `api('/cart', { method: 'POST', body: {...} })`. Le jeton CSRF est ajouté automatiquement ; une `ApiError` porte `status`, `message` et `fields`.
 
 ### Ajouter un modèle
 
@@ -194,7 +206,8 @@ Exemple : `php scripts/check.php`.
 
 ## 5. Dossier de base (sous-dossier XAMPP)
 
-`Request` déduit le dossier de base de `SCRIPT_NAME`. `url('/x')` et `asset('css/app.css')` le préfixent automatiquement.
+`Request` déduit le dossier de base de `SCRIPT_NAME`. `url('/x')` et `asset('img/logo.svg')` le préfixent automatiquement.
+La coquille le transmet à React (`basePath`) : il sert de `basename` à React Router et de préfixe aux appels `/api/v1`. Vite compile avec des chemins relatifs (`base: './'`), donc le même build marche à la racine et dans un sous-dossier.
 
 | Accès | Dossier de base |
 |---|---|
@@ -210,25 +223,25 @@ Déclarés par alias dans `App::run()` et appliqués dans les fichiers de routes
 
 | Alias | Classe | Effet |
 |---|---|---|
-| `utm` | `UtmMiddleware` | Sur les GET de pages : capture les UTM (§ 8). |
-| `csrf` | `CsrfMiddleware` | Sur POST, PUT, PATCH, DELETE (pages **et** API) : jeton obligatoire, sinon **419** (page `errors/419` ou JSON). |
-| `guest` | `GuestMiddleware` | `/login`, `/register` : un client connecté est redirigé vers `/account`. |
-| `auth` | `AuthMiddleware` | Page : redirection vers `/login?next=<chemin>` ; API : **401** JSON. |
-| `admin` | `AdminMiddleware` | **403** (page `errors/403` ou JSON) si le rôle n'est pas `admin`. À placer après `auth`. |
+| `utm` | `UtmMiddleware` | Sur la route de la coquille React (GET hors `/api`) : capture les UTM de la page d'arrivée (§ 8). |
+| `csrf` | `CsrfMiddleware` | Sur POST, PUT, PATCH, DELETE de l'API : jeton obligatoire, sinon **419** JSON. |
+| `guest` | `GuestMiddleware` | `POST /auth/register`, `/auth/login` : **409** « Already authenticated » si déjà connecté. |
+| `auth` | `AuthMiddleware` | **401** JSON « Unauthenticated ». |
+| `admin` | `AdminMiddleware` | **403** JSON si le rôle n'est pas `admin`. À placer après `auth`. |
 
-Ordre : toutes les pages passent par `['utm', 'csrf']`, toute l'API par `['csrf']`.
+Ordre : toute l'API passe par `['csrf']`, la coquille par `['utm']`.
 Les middlewares d'une route s'exécutent dans l'ordre de déclaration : groupe extérieur d'abord.
 
 **Jeton CSRF côté client.**
-- Formulaires : `<?= csrf_field() ?>`.
-- JavaScript : le layout publie `<meta name="csrf-token">`, et `Ultra.api()` l'envoie dans `X-CSRF-Token`.
+- React : la coquille transmet le jeton (`csrfToken`), et `api()` (`frontend/src/api/client.js`) l'envoie dans `X-CSRF-Token`. Sur un 419 (session expirée), `api()` demande un nouveau jeton à `GET /api/v1/csrf` et refait la requête une seule fois.
 - Client API externe : `GET /api/v1/csrf`, puis l'en-tête `X-CSRF-Token` en gardant le cookie de session.
 - Le jeton change à la connexion : `/api/v1/auth/login` et `/register` renvoient le nouveau dans `csrf_token`.
 
 ## 7. Authentification
 
 ```
-POST /login ─► CsrfMiddleware ─► AuthController::login ─► AuthService::login(email, mot de passe, ip)
+LoginPage (React) ─ api('/auth/login') ─► POST /api/v1/auth/login
+   ─► CsrfMiddleware ─► GuestMiddleware ─► AuthApiController::login ─► AuthService::login(email, mot de passe, ip)
                                                         │  1. LoginThrottleService::lockedFor()  → 429 si bloqué
                                                         │  2. Customer::findByEmail()
                                                         │  3. password_verify() (hash factice si e-mail inconnu)
@@ -238,11 +251,14 @@ POST /login ─► CsrfMiddleware ─► AuthController::login ─► AuthServic
                                                         │  5. Auth::login(id) : session_regenerate_id(true),
                                                         │     session['customer_id'] = id, nouveau jeton CSRF
                                                         ▼
-                                  redirection vers next (chemin interne validé) ou /account
+                     {"user":{...profil public...}, "csrf_token":"<nouveau>"}
+                                                        ▼
+   AuthContext : nouveau jeton + user ; RequireGuest renvoie vers next (chemin interne validé) ou /account
 ```
 
 **Règles d'authentification**
-- **Mêmes services partout.** Pages (`AuthController`), API (`Api\AuthApiController`) et CLI (`scripts/create_admin.php`) appellent `AuthService`.
+- **Mêmes services partout.** API (`Api\AuthApiController`) et CLI (`scripts/create_admin.php`) appellent `AuthService`.
+- **Côté React.** `AuthContext` garde le profil public du client. Au chargement, il le lit dans la coquille (`user`, rempli par PHP depuis la session) : pas d'appel supplémentaire. Sur un 401 de l'API, il oublie le client.
 - **Session.** Elle ne contient que `customer_id`. `Auth::user()` relit le client en base une fois par requête, si bien qu'un changement de rôle s'applique immédiatement.
 - **Profil exposé.** Il passe toujours par `Customer::publicProfile()`, qui retire `password_hash`. `findWithGeo()` ajoute la ville, le pays (`country_iso`) et la devise (`currency_code`).
 - **Devise.** `Auth::currency()` renvoie la devise du pays du client connecté, ou `EUR` pour un visiteur.
@@ -252,20 +268,20 @@ POST /login ─► CsrfMiddleware ─► AuthController::login ─► AuthServic
   - hache avec `PASSWORD_BCRYPT` ;
   - insère avec `role='customer'`, et `first_utm_*` issus de `Utm::first()`, jamais du formulaire ;
   - connecte le client.
-- **Redirection `next`.** Elle n'est acceptée que si c'est un chemin interne commençant par un seul `/` (`Request::safeInternalPath`). Sinon, redirection vers `/account`.
+- **Redirection `next`.** `RequireAuth` envoie un visiteur vers `/login?next=<page demandée>`. Après connexion, `next` n'est suivi que si c'est un chemin interne commençant par un seul `/` (`frontend/src/utils/safeNext.js`). Sinon, redirection vers `/account`. Une redirection côté client ne peut de toute façon pas quitter le site (React Router reste sur la même origine).
 - **Limitation des tentatives.** `LoginThrottleService` écrit un fichier `storage/throttle/sha1(email|ip).json` (verrou `flock`).
   - Un succès remet le compteur à zéro.
   - Des échecs plus vieux que 15 minutes ne comptent plus.
 - **Erreurs.**
-  - Côté API, `ValidationException` et `AuthException` deviennent du JSON dans l'ErrorHandler (422, 409, 401, 429, avec `fields`).
-  - Côté pages, le contrôleur les intercepte et réaffiche le formulaire avec les messages et la saisie, jamais les mots de passe.
+  - `ValidationException` et `AuthException` deviennent du JSON dans l'ErrorHandler (422, 409, 401, 429, avec `fields`).
+  - React affiche `error` en bandeau et `fields` sous chaque champ ; la saisie est gardée, les mots de passe sont vidés.
 
 ## 8. Gestion des UTM
 
 | | Première visite | Dernière visite |
 |---|---|---|
 | Stockage | cookie `ultra_utm_first` (JSON, 90 jours, httponly, SameSite=Lax) | session `utm_last` |
-| Écriture | seulement si le cookie n'existe pas encore | à chaque GET de page qui contient au moins un `utm_*` (les trois valeurs sont remplacées) |
+| Écriture | seulement si le cookie n'existe pas encore | à chaque chargement de la coquille dont l'URL contient au moins un `utm_*` (les trois valeurs sont remplacées) |
 | Lecture | `Utm::first()` | `Utm::last()` |
 | Usage | `customers.first_utm_source`, `first_utm_campaign` à l'inscription | `orders.utm_source`, `utm_medium`, `utm_campaign` à la commande (prompt suivant) |
 
@@ -274,3 +290,32 @@ Nettoyage de chaque valeur, à l'écriture **et** à la lecture (le cookie vient
 - seuls les lettres, chiffres, `.`, `-` et `_` sont gardés ;
 - 100 caractères au maximum ;
 - une valeur vide devient `null`.
+
+Les UTM sont lus dans l'URL de la page d'arrivée, quand PHP sert la coquille. Une navigation interne de React (sans rechargement) ne passe pas par PHP : un lien interne avec `?utm_source=` n'est donc pas capturé, ce qui est voulu (seule compte la source externe).
+
+## 9. Frontend React (`frontend/`)
+
+| Fichier ou dossier | Rôle |
+|---|---|
+| `package.json`, `vite.config.js` | Dépendances (React, React Router, Vite) et compilation vers `../public/build` avec manifest. |
+| `src/main.jsx` | Point d'entrée : `BrowserRouter` (basename = dossier de base), `AuthProvider`, styles. |
+| `src/App.jsx` | Table des routes React, gardes `RequireAuth` / `RequireGuest`. |
+| `src/boot.js` | Lit les données injectées par PHP (`<script id="ultra-boot">`) : `appName`, `basePath`, `csrfToken`, `user`. |
+| `src/api/client.js` | `api(path, {method, body})` : enveloppe JSON, jeton CSRF, `ApiError` (status, message, fields), nouvel essai sur 419. |
+| `src/auth/AuthContext.jsx` | `useAuth()` : `user`, `isAdmin`, `login`, `register`, `logout`, `refresh`. |
+| `src/hooks/` | `useApi(path)` (lecture GET avec annulation), `usePageTitle(title)`. |
+| `src/components/` | `Layout`, `Header`, `Footer`, `Field` (libellé + erreur accessibles), `Alert`, `guards.jsx`. |
+| `src/pages/` | Une page par route : `HomePage`, `LoginPage`, `RegisterPage`, `AccountPage`, `NotFoundPage`. |
+| `src/styles/app.css` | Feuille de style unique. |
+
+**Chargement d'une page**
+
+```
+GET /account ─► routes/web.php ─► [utm] ─► SpaController::show
+                  └─► spa.php : <div id="root"> + données de démarrage (JSON) + <script> de Vite::assets()
+Navigateur ─► main.jsx ─► React Router ─► RequireAuth ─► AccountPage ─► api('/account') ─► GET /api/v1/account
+```
+
+- **Production** : `npm run build` écrit `public/build/assets/*.js|css` et `public/build/.vite/manifest.json`. `Core\Vite` lit le manifest pour trouver le fichier de l'entrée `src/main.jsx`.
+- **Développement** : avec `frontend.dev_server` renseigné, la coquille charge les modules depuis `npm run dev` (`@vite/client`, préambule React Refresh, `src/main.jsx`). On continue d'ouvrir l'URL PHP : même origine pour la session et le CSRF, capture des UTM conservée.
+- La coquille est envoyée avec `Cache-Control: no-store`, car elle contient le jeton CSRF et le profil du client.

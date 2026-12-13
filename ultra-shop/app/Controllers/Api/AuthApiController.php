@@ -11,7 +11,7 @@ use App\Core\Response;
 use App\Services\AuthService;
 
 /**
- * API d'authentification. Mêmes règles que les pages (AuthService).
+ * API d'authentification utilisée par le frontend React (règles : AuthService).
  * Les erreurs (422, 409, 401, 429) sont converties en JSON par l'ErrorHandler.
  * Après inscription ou connexion, le jeton CSRF change : il est renvoyé dans csrf_token.
  */
