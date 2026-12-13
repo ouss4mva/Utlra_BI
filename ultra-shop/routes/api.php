@@ -14,10 +14,12 @@ use App\Controllers\Api\AdminApiController;
 use App\Controllers\Api\AuthApiController;
 use App\Controllers\Api\CartApiController;
 use App\Controllers\Api\CatalogApiController;
+use App\Controllers\Api\CheckoutApiController;
 use App\Controllers\Api\CsrfApiController;
 use App\Controllers\Api\CurrencyApiController;
 use App\Controllers\Api\GeoApiController;
 use App\Controllers\Api\HealthApiController;
+use App\Controllers\Api\OrderApiController;
 use App\Core\Router;
 
 return static function (Router $router): void {
@@ -46,6 +48,16 @@ return static function (Router $router): void {
         $r->delete('/cart/items/{variantId:\d{1,9}}', [CartApiController::class, 'remove']);
         $r->post('/cart/coupon', [CartApiController::class, 'applyCoupon']);
         $r->delete('/cart/coupon', [CartApiController::class, 'removeCoupon']);
+
+        // Commande (clients connectés)
+        $r->group(['middleware' => ['auth']], static function (Router $o): void {
+            $o->get('/checkout', [CheckoutApiController::class, 'start']);
+            $o->get('/checkout/quote', [CheckoutApiController::class, 'quote']);
+            $o->post('/orders', [OrderApiController::class, 'store']);
+            $o->get('/orders/{id:\d{1,9}}', [OrderApiController::class, 'show']);
+            $o->post('/orders/{id:\d{1,9}}/paypal/capture', [OrderApiController::class, 'paypalCapture']);
+            $o->post('/orders/{id:\d{1,9}}/paypal/cancel', [OrderApiController::class, 'paypalCancel']);
+        });
 
         $r->group(['prefix' => '/auth'], static function (Router $a): void {
             $a->post('/register', [AuthApiController::class, 'register'], ['guest']);

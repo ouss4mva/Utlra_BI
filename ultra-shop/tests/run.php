@@ -19,8 +19,11 @@ use App\Core\Money;
 use App\Core\ValidationException;
 use App\Models\Coupon;
 use App\Services\CartService;
+use App\Services\CheckoutService;
 use App\Services\CouponService;
+use App\Services\DeviceDetector;
 use App\Services\DiscountAllocator;
+use App\Services\OrderService;
 use App\Services\ShippingService;
 
 $passed = 0;
@@ -158,6 +161,28 @@ foreach (['0 on add' => [0, 1], '11' => [11, 1], '-1' => [-1, 0], '1.5' => [1.5,
     throws("Quantity {$label} refused", ValidationException::class, static fn () => CartService::parseQuantity($value, $min));
 }
 throws('Variant id "abc" refused', ValidationException::class, static fn () => CartService::parseVariantId('abc'));
+
+// ---------------------------------------------------------------- Commande : appareil, attribution UTM, numéro
+$agents = [
+    'desktop' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15', ''],
+    'mobile' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+                 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'],
+    'tablet' => ['Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+                 'Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/120 Safari/537.36'],
+];
+foreach ($agents as $device => $list) {
+    foreach ($list as $i => $ua) {
+        same("Device {$device} #{$i}", $device, DeviceDetector::detect($ua));
+    }
+}
+$visit = ['source' => 'tiktok', 'medium' => 'paid_social', 'campaign' => 'aw26_launch'];
+same('Attribution: last visit wins', $visit, CheckoutService::attribution($visit, 'other_campaign'));
+same('Attribution: coupon campaign without UTM', ['source' => 'coupon', 'medium' => 'promo_code', 'campaign' => 'aw26_launch'], CheckoutService::attribution(null, 'aw26_launch'));
+same('Attribution: empty visit uses coupon', 'coupon', CheckoutService::attribution(['source' => null, 'medium' => null, 'campaign' => null], 'x')['source']);
+same('Attribution: nothing', ['source' => null, 'medium' => null, 'campaign' => null], CheckoutService::attribution(null, null));
+same('Order number', 'ULT-000123', OrderService::number(123));
+same('Order number above 6 digits', 'ULT-1234567', OrderService::number(1234567));
 
 // ---------------------------------------------------------------- Résultat
 $total = $passed + count($failures);

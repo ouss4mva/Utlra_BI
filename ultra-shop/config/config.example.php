@@ -49,4 +49,17 @@ return [
         // Livraison offerte à partir de ce sous-total après remise (centimes, par devise)
         'free_from' => ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000],
     ],
+
+    // Paiements de démonstration : liste "Simulation result" (approved / declined) sur la page de commande.
+    // Mettre false en production. Aucun numéro de carte n'est jamais demandé ni enregistré.
+    'demo_payments' => true,
+
+    // PayPal REST, bac à sable gratuit (developer.paypal.com > Apps & Credentials > Sandbox).
+    // Vide = paiements simulés. Rempli = card et paypal passent par PayPal (cartes Visa / Mastercard de test comprises).
+    // Ne jamais committer ces valeurs : config/config.php est ignoré par git.
+    'paypal' => [
+        'mode' => 'sandbox',
+        'client_id' => '',
+        'secret' => '',
+    ],
 ];

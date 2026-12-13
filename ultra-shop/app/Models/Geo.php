@@ -72,6 +72,13 @@ final class Geo extends Model
         ) !== null;
     }
 
+    /** Devise du pays (countries.currency_code) ; null si le pays n'existe pas. */
+    public function countryCurrency(string $iso): ?string
+    {
+        $code = $this->fetchValue('SELECT currency_code FROM countries WHERE iso_code = :iso', ['iso' => strtoupper($iso)]);
+        return $code === null ? null : (string) $code;
+    }
+
     /**
      * Villes portant ce nom, avec leur pays (script create_admin).
      * @return list<array{id:int, name:string, country_iso:string, country_name:string}>

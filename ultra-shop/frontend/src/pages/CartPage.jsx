@@ -106,9 +106,9 @@ export default function CartPage() {
                         <h2>Summary</h2>
                         <CouponForm coupon={cart.coupon} busy={busy} run={run} />
                         <Summary cart={cart} />
-                        {/* TODO prompt 5 : activer le passage de commande (route /checkout) */}
-                        <button type="button" className="button button-block" disabled>Checkout</button>
-                        <p className="hint">Checkout opens soon.</p>
+                        {/* Connexion obligatoire : un visiteur passe par /login?next=/checkout */}
+                        <Link className="button button-block" to="/checkout">Checkout</Link>
+                        <p className="hint">The final amount is calculated in the currency of your delivery country.</p>
                     </aside>
                 </div>
             )}

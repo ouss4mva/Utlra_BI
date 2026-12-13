@@ -59,7 +59,7 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour 
 | `database/` | `ultra_reference_data.sql` : données de référence (devises, pays, villes, catégories, collections, coupons), rejouable. La structure reste `ultra_oltp.sql`. |
 | `storage/logs/` | Journaux `app-AAAA-MM-JJ.log` (ignorés par git). |
 | `storage/throttle/` | Compteurs d'échecs de connexion, un fichier JSON par couple e-mail + IP (ignorés par git). |
-| `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`). |
+| `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`, `checkout_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docs/` | Documentation. |
 
@@ -466,7 +466,92 @@ ProductVariant::findActiveByIds / findActiveWithPrice   (CurrencyContext : devis
 
 **Nombre de requêtes.** `GET /api/v1/cart` : 3, quel que soit le nombre de lignes (devises, variantes, coupon). Un ajout en fait 1 de plus (la variante ajoutée) ; un client connecté ajoute son profil.
 
-**Pages.** Le panier est une page React (`/cart`) qui ne parle qu'à l'API ; il n'y a pas de routes de formulaire PHP (`POST /cart/add`…), comme pour le reste du site. Les messages de retour sont l'état React de la page, et non un message flash en session. Le bouton *Checkout* est désactivé jusqu'au prompt 5 (pas de route `/checkout`).
+**Pages.** Le panier est une page React (`/cart`) qui ne parle qu'à l'API ; il n'y a pas de routes de formulaire PHP (`POST /cart/add`…), comme pour le reste du site. Les messages de retour sont l'état React de la page, et non un message flash en session. Le bouton *Checkout* mène à `/checkout` (section 12).
 
 **Tests.** `php tests/run.php` couvre Money, DiscountAllocator, CouponService::evaluate, ShippingService et la validation des quantités. Ces tests sont sans base de données.
+
+## 12. Commande, paiement, stock
+
+```
+CheckoutPage (React, /checkout)                         OrderConfirmationPage (/orders/{id}/confirmation)
+   │ GET /api/v1/checkout            → jeton à usage unique + estimation
+   │ GET /api/v1/checkout/quote?country=GB  (changement de pays)
+   │ POST /api/v1/orders             → next : confirmation | declined | paypal
+   ▼
+Api\CheckoutApiController / Api\OrderApiController  ← SEULS à lire la session (panier, code, UTM, jeton)
+   │  paramètres explicites : customer_id, items, coupon_code, adresse, moyen, utm, device
+   ▼
+CheckoutService::quote / placeOrder ──► PaymentService ──► PaymentSimulator | PayPalGateway
+                                         └──────────────► OrderService::cancelUnpaid
+   ▼
+Order · OrderItem · Payment · ProductVariant · Coupon · Currency · Geo   (tout le SQL)
+```
+
+Les services de commande ne lisent jamais la session ni `$_SERVER`. Ils sont appelables en ligne de commande : c'est ce que fait `scripts/test_oversell.php`.
+
+**Règle de devise.**
+- La commande est dans la devise du **pays de livraison** (`countries.currency_code`), pas dans la devise affichée dans le panier.
+- Les prix sont relus dans `product_prices` dans cette devise. Une ligne sans prix bloque la commande (409, « X is not sold in GBP. »).
+- `orders.fx_rate_to_eur` = `currencies.rate_to_eur` de cette devise, relu au moment de la commande.
+- La page de commande affiche une note quand la devise diffère de celle du panier.
+
+**Montants (centimes).**
+- `unit_price` : prix dans la devise de la commande.
+- `discount_amount` : part de la remise de la LIGNE entière (`DiscountAllocator`).
+- `unit_cost_eur` : `products.unit_cost_eur` au moment de la vente.
+- `shipping_fee` : `ShippingService` (pays de livraison, sous-total après remise).
+- Invariant : `total_amount = Σ(quantity × unit_price − discount_amount) + shipping_fee` et `payments.amount = total_amount`.
+
+**`placeOrder` : une seule transaction (`Database::transaction`).**
+1. Validation : adresse ≤ 255, code postal ≤ 20 (lettres, chiffres, espace, tiret), pays connu, ville du pays, moyen parmi `card`, `paypal`, `bank_transfer`, `cash_on_delivery`, `expected_total` entier.
+2. `ProductVariant::lockForUpdate(ids)` : `SELECT … FROM product_variants … ORDER BY variant_id FOR UPDATE`. Seule cette table est verrouillée, toujours dans l'ordre croissant de `variant_id` : deux commandes prennent leurs verrous dans le même ordre, donc pas de verrou mortel. Variante inactive ou stock insuffisant → 409, avec un message qui nomme l'article (« Not enough stock for X (Black, S): only 2 left. »).
+3. Code promo relu et verrouillé (`Coupon::lockById`, `FOR UPDATE`), revalidé par `CouponService::evaluate` (dates, actif, `max_uses`) → 409 s'il ne vaut plus rien.
+4. Remise répartie, frais, total. Si le total diffère de `expected_total` (le montant que le client a vu) ou de la devise attendue → 409 « Prices have changed », rien n'est créé, le client reconfirme.
+5. `orders` (statut `pending`), `order_items` (une requête), `payments` (`pending`, montant = total).
+6. `UPDATE product_variants SET stock_qty = stock_qty - :q WHERE variant_id = :id AND stock_qty >= :q` pour chaque ligne, même ordre ; ligne non modifiée → exception, donc ROLLBACK. `Coupon::incrementUsed` : `… WHERE max_uses IS NULL OR times_used < max_uses`.
+7. Contrôle avant COMMIT : `OrderItem::netTotalForOrder` + frais = total. Sinon `Logger::error` et ROLLBACK.
+
+Ordre des verrous dans toute l'application : variantes (croissant), puis coupon. `OrderService::cancelUnpaid` remet le stock dans le même ordre croissant.
+
+**Attribution UTM (`CheckoutService::attribution`).**
+1. UTM de la dernière visite (`Utm::last()`, session `utm_last`, posée par `UtmMiddleware`) : `utm_source`, `utm_medium` et `utm_campaign` tels quels.
+2. Sinon, si le code promo appliqué a une `utm_campaign` : `utm_source = 'coupon'`, `utm_medium = 'promo_code'`, `utm_campaign` = celle du code (AW26LAUNCH → `aw26_launch`).
+3. Sinon NULL.
+
+Le premier contact reste dans `customers.first_utm_*`. **Appareil** : `DeviceDetector::detect(User-Agent)` (tablette, sinon mobile, sinon desktop), calculé par le contrôleur, jamais lu depuis le formulaire.
+
+**Paiement.** Chaque traitement est une nouvelle transaction faite d'UPDATE conditionnels (`… WHERE status = 'pending'`) : traiter deux fois la même commande est sans effet.
+
+| Moyen | Résultat | orders.status | payments.status | Stock / code |
+|---|---|---|---|---|
+| card, paypal | approuvé | paid | paid, `paid_at = NOW()` | décrémentés |
+| card, paypal | refusé | cancelled (gardée en base) | failed | rendus (`cancelUnpaid`) |
+| bank_transfer, cash_on_delivery | — | pending | pending | décrémentés |
+
+- **Sans PayPal configuré** : `PaymentSimulator`. Le résultat vient de la liste *Simulation result* (seulement si `demo_payments` vaut `true`), sinon il est approuvé. Aucun numéro de carte n'est demandé.
+- **Avec `paypal.client_id` et `paypal.secret`** (bac à sable gratuit), `PayPalGateway` passe par l'API REST v2, en cURL :
+  1. `placeOrder` crée la commande, et PHP crée la commande PayPal du montant exact, avec la référence `ULT-000123` (en-tête `PayPal-Request-Id` contre les doublons).
+  2. Le navigateur affiche les boutons du SDK PayPal : *PayPal*, ou *Debit or Credit Card* pour Visa / Mastercard.
+  3. Après accord, `POST /orders/{id}/paypal/capture`. PHP capture, puis vérifie statut COMPLETED, montant, devise et référence avant d'accepter. Sinon la commande est annulée, de même si la fenêtre est fermée (`/paypal/cancel`) ou si PayPal est injoignable.
+  - L'identifiant PayPal est gardé en session seulement : le schéma n'a pas de colonne pour lui, et il n'a pas été modifié. PayPal garde de son côté notre référence `ULT-…` (`reference_id`, `custom_id`).
+- Après une commande payée ou en attente, le contrôleur vide le panier et le code promo. Après un refus, le panier reste, et la réponse porte le message « Payment declined, order ULT-xxxxxx was cancelled » et un nouveau jeton.
+
+**Anti double envoi (`Core\CheckoutNonce`).**
+- `GET /api/v1/checkout` émet un jeton (session, 10 au plus). `POST /orders` l'associe à la commande créée.
+- Le même jeton renvoyé (double clic, rechargement) renvoie cette commande (`duplicate: true`) au lieu d'en créer une.
+- Deux envois simultanés de la même session sont sérialisés par le verrou du fichier de session PHP.
+- Un jeton inconnu donne 422 : React en redemande un.
+
+**Accès.** Tout est derrière `AuthMiddleware` (401 pour un visiteur ; page React : `/login?next=/checkout`). Une commande d'un autre client répond 404 et non 403, pour ne pas révéler qu'elle existe (`Order::findByIdForCustomer`).
+
+**Contrôles.**
+- `scripts/check_integrity.php` (requêtes dans `Models\IntegrityCheck`) compte les violations, avec un code de sortie 1 s'il y en a. Contrôles :
+  - total ≠ lignes + frais ;
+  - commande payée, expédiée ou livrée sans paiement `paid` ;
+  - expédiée ou livrée sans expédition ;
+  - devise ≠ devise du pays de livraison ;
+  - `fx_rate_to_eur` nul ou absent ;
+  - ligne sans `unit_cost_eur` (NULL ou 0) ;
+  - en plus : commande sans ligne, sans paiement, montant du paiement ≠ total.
+- `scripts/test_oversell.php` : deux processus `proc_open` partent au même instant sur une variante à stock 1. Une seule commande doit réussir, le stock final doit valoir 0, et l'autre processus doit recevoir « … is out of stock. ».
 
