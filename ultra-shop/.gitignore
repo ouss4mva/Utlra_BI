@@ -1,0 +1,14 @@
+# Secrets et configuration locale
+/config/config.php
+.env
+
+# Journaux
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+# Éditeurs et système
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

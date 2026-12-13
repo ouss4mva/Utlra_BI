@@ -1,0 +1,9 @@
+# XAMPP/WAMP : le projet est dans htdocs/ultra-shop.
+# Tout est redirigé en interne vers public/ : http://localhost/ultra-shop/ fonctionne,
+# et app/, config/, storage/... ne sont jamais servis directement.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
