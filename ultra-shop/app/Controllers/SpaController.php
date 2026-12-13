@@ -11,6 +11,7 @@ use App\Core\Csrf;
 use App\Core\ErrorHandler;
 use App\Core\Response;
 use App\Core\Vite;
+use App\Services\CartService;
 use App\Services\CurrencyContext;
 use Throwable;
 
@@ -49,6 +50,7 @@ final class SpaController extends Controller
                 'user' => $user, // profil public, jamais password_hash
                 'currency' => $currency['current'],
                 'currencies' => $currency['available'],
+                'cartCount' => CartService::count(), // session seule, sans SQL
             ],
         ], 200, null)->withHeader('Cache-Control', 'no-store');
     }

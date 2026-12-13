@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router';
 import { RequireAuth, RequireGuest } from './components/guards.jsx';
 import Layout from './components/Layout.jsx';
 import AccountPage from './pages/AccountPage.jsx';
+import CartPage from './pages/CartPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -17,6 +18,7 @@ export default function App() {
                 <Route index element={<HomePage />} />
                 <Route path="shop" element={<ShopPage />} />
                 <Route path="products/:slug" element={<ProductPage />} />
+                <Route path="cart" element={<CartPage />} />
 
                 {/* Visiteurs uniquement */}
                 <Route element={<RequireGuest />}>

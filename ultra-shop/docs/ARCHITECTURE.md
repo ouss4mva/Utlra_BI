@@ -59,7 +59,7 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour 
 | `database/` | `ultra_reference_data.sql` : données de référence (devises, pays, villes, catégories, collections, coupons), rejouable. La structure reste `ultra_oltp.sql`. |
 | `storage/logs/` | Journaux `app-AAAA-MM-JJ.log` (ignorés par git). |
 | `storage/throttle/` | Compteurs d'échecs de connexion, un fichier JSON par couple e-mail + IP (ignorés par git). |
-| `tests/` | Scénarios de test manuels (`auth_scenario.md`). |
+| `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docs/` | Documentation. |
 
@@ -386,4 +386,87 @@ Un client connecté ajoute une requête (son profil, `Auth::user()`). Aucune req
 | `Price::set(int $productId, string $currency, int $cents)` | crée ou remplace un prix |
 
 **Données de démonstration.** `scripts/seed_demo_catalog.php` crée 12 produits `demo-` en passant uniquement par les Models (une transaction par produit) : 8 sous-catégories, 4 collections, tailles XS à XL (S à XXL pour les vestes), 2 à 3 coloris, prix EUR / GBP / USD, une veste entièrement en rupture, un manteau en stock faible, et quelques tailles en rupture ailleurs. `--purge` supprime prix, variantes et produits `demo-`, sauf ceux qui ont une ligne de commande ou un avis (clé étrangère sans cascade).
+
+## 11. Panier, codes promo, livraison
+
+```
+CartPage / ProductPage (React)          badge de l'en-tête : boot.cartCount puis item_count de chaque réponse
+   │  GET /api/v1/cart · POST /cart/items · PUT|DELETE /cart/items/{id} · DELETE /cart · POST|DELETE /cart/coupon
+   ▼
+Api\CartApiController  (lit la requête, renvoie CartService::summary())
+   ▼
+CartService ──► CouponService ──► Coupon (Model)
+   │        ──► DiscountAllocator (fonction pure)
+   │        ──► ShippingService (config shipping)
+   ▼
+ProductVariant::findActiveByIds / findActiveWithPrice   (CurrencyContext : devise courante)
+```
+
+**Session.** Le panier ne contient que `[variant_id => quantité]` (clé `cart`). S'y ajoutent le code promo saisi (`cart_coupon`, le code seul) et les horodatages des essais de code (`coupon_attempts`). Aucun prix, nom ni stock n'est gardé : tout est relu à chaque lecture, en une requête, dans la devise courante. Le badge de l'en-tête additionne les quantités de la session (`CartService::count()`), sans SQL.
+
+**Flux d'une lecture (`CartService::get`).**
+1. Variantes du panier relues en une requête (`findActiveByIds`).
+2. Chaque ligne est vérifiée. Ligne retirée, avec un avertissement : variante ou produit inactif, pas de prix dans la devise courante, stock à 0. Quantité ramenée au stock si elle le dépasse, avec l'avertissement « Only N left of … » : c'est le seul endroit où un stock exact est montré.
+3. La session est réécrite si quelque chose a changé ; les avertissements partent dans `warnings`.
+
+**Règles des quantités.**
+- Entier de 1 à 10 par ligne (0 retire la ligne avec `PUT`) ; texte de chiffres accepté (`"2"`), tout le reste → 422 sur `quantity`.
+- 20 lignes au plus : la 21e variante → 422 sur `variant_id`.
+- La même variante ajoutée deux fois cumule les quantités, plafonnées à 10 puis au stock (avertissement, pas d'erreur).
+- Variante inconnue, inactive ou sans prix → 422 ; taille épuisée → 422 « This size is sold out. ».
+
+**Codes promo (`CouponService`).**
+- `Coupon::findByCode` retire tous les blancs et passe en majuscules (`" welcome 10 "` → `WELCOME10`). Lecture seule : `times_used` n'augmentera qu'à la commande.
+- `CouponService::evaluate($coupon, $subtotal, $date)` est une fonction pure. Elle refuse un code inconnu, inactif (`is_active = 0`), pas encore commencé (`date < start_date`), expiré (`date > end_date`) ou épuisé (`max_uses ≤ times_used`). Une date nulle n'est pas vérifiée ; les bornes sont incluses.
+- Remise = `Money::percent(sous-total, discount_percent)`, arrondie au centime (demi vers le haut), jamais au-dessus du sous-total.
+- Tout refus renvoie le même message neutre, « This code is not valid. » (422 sur `code`) : on ne révèle pas si un code existe.
+- Le code est revalidé à chaque lecture du panier. S'il ne vaut plus rien, il est retiré avec l'avertissement « The code X is no longer valid and was removed. ». Il ne dépend pas de la devise : changer de devise le garde.
+- 10 essais par session sur une fenêtre glissante de 10 minutes, puis 429 avec `Retry-After`.
+
+**Répartition de la remise (`DiscountAllocator::allocate`).** Fonction pure, en entiers.
+- Chaque ligne reçoit `floor(remise × ligne / total)`.
+- Les centimes restants, moins nombreux que les lignes, vont aux lignes dont le reste de la division est le plus grand ; à égalité, la ligne la plus chère, puis l'ordre d'origine.
+- Garanties : somme = remise exacte, aucune ligne au-dessus de son montant. Exemple : 10 % de [19,99 ; 29,99 ; 0,01] = 5,00 → [2,00 ; 3,00 ; 0].
+- La part de chaque ligne est renvoyée dans `lines[].discount`, prête pour `order_items` (prompt 5).
+
+**Livraison (`ShippingService`).**
+- Tarifs dans `config/config.php` → `shipping`, en centimes et dans la devise du pays :
+
+  | Pays | Frais | Offerte dès |
+  |---|---|---|
+  | FR | 4,90 € | 60,00 € |
+  | DE, ES | 5,90 € | 60,00 € |
+  | GB | 4,99 £ | 55,00 £ |
+  | US | 7,99 $ | 70,00 $ |
+
+- `quote($iso, $sousTotalAprèsRemise)` renvoie `{country, currency, fee, free, free_from, remaining}`.
+- Le panier n'estime la livraison que si le client est connecté **et** que la devise affichée est celle de son pays. Sinon il affiche « Calculated at checkout » et un total hors livraison (`total_includes_shipping: false`).
+
+**Invariant.** `total = subtotal − discount + shipping`, en centimes entiers (`shipping` vaut 0 quand il n'est pas estimé). Somme des `lines[].discount` = `discount`.
+
+**Contrat de `GET /api/v1/cart`** (toutes les routes du panier renvoient ce même objet) :
+
+```json
+{
+  "currency": "EUR",
+  "lines": [{"variant_id": 96, "product_id": 9, "name": "…", "slug": "…", "size": "M", "color": "Beige",
+             "image_url": null, "quantity": 2, "unit_price": {"amount": 5999, "currency": "EUR", "formatted": "€59.99"},
+             "line_total": {…}, "discount": {…}}],
+  "warnings": ["Only 2 left of …: quantity updated."],
+  "item_count": 2,
+  "subtotal": {…}, "coupon": {"code": "WELCOME10", "percent": "10"} | null, "discount": {…},
+  "shipping": {"status": "estimated" | "at_checkout" | "none", "country": "FR" | null,
+               "fee": {…} | null, "free": false, "remaining": {…} | null},
+  "total": {…}, "total_includes_shipping": true,
+  "limits": {"max_quantity": 10, "max_lines": 20}
+}
+```
+
+**Connexion et déconnexion.** `Auth::login()` change l'identifiant de session (`session_regenerate_id(true)`) sans vider `$_SESSION` : le panier et le code promo sont conservés. La déconnexion détruit la session, donc le panier.
+
+**Nombre de requêtes.** `GET /api/v1/cart` : 3, quel que soit le nombre de lignes (devises, variantes, coupon). Un ajout en fait 1 de plus (la variante ajoutée) ; un client connecté ajoute son profil.
+
+**Pages.** Le panier est une page React (`/cart`) qui ne parle qu'à l'API ; il n'y a pas de routes de formulaire PHP (`POST /cart/add`…), comme pour le reste du site. Les messages de retour sont l'état React de la page, et non un message flash en session. Le bouton *Checkout* est désactivé jusqu'au prompt 5 (pas de route `/checkout`).
+
+**Tests.** `php tests/run.php` couvre Money, DiscountAllocator, CouponService::evaluate, ShippingService et la validation des quantités. Ces tests sont sans base de données.
 

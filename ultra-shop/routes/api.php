@@ -12,6 +12,7 @@ declare(strict_types=1);
 use App\Controllers\Api\AccountApiController;
 use App\Controllers\Api\AdminApiController;
 use App\Controllers\Api\AuthApiController;
+use App\Controllers\Api\CartApiController;
 use App\Controllers\Api\CatalogApiController;
 use App\Controllers\Api\CsrfApiController;
 use App\Controllers\Api\CurrencyApiController;
@@ -36,6 +37,15 @@ return static function (Router $router): void {
         $r->get('/products/{slug:[a-z0-9-]{1,180}}', [CatalogApiController::class, 'show']);
         $r->get('/catalog/filters', [CatalogApiController::class, 'filters']);
         $r->get('/catalog/home', [CatalogApiController::class, 'home']);
+
+        // Panier (session, visiteurs compris)
+        $r->get('/cart', [CartApiController::class, 'show']);
+        $r->delete('/cart', [CartApiController::class, 'clear']);
+        $r->post('/cart/items', [CartApiController::class, 'add']);
+        $r->put('/cart/items/{variantId:\d{1,9}}', [CartApiController::class, 'update']);
+        $r->delete('/cart/items/{variantId:\d{1,9}}', [CartApiController::class, 'remove']);
+        $r->post('/cart/coupon', [CartApiController::class, 'applyCoupon']);
+        $r->delete('/cart/coupon', [CartApiController::class, 'removeCoupon']);
 
         $r->group(['prefix' => '/auth'], static function (Router $a): void {
             $a->post('/register', [AuthApiController::class, 'register'], ['guest']);

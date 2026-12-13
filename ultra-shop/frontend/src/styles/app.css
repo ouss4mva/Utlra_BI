@@ -188,3 +188,35 @@ button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 @media (max-width: 760px) {
     .product-layout { grid-template-columns: 1fr; }
 }
+
+/* ---------- Panier ---------- */
+.nav-cart { display: inline-flex; align-items: center; gap: .35rem; }
+.cart-badge { display: inline-block; min-width: 1.4rem; padding: 0 .4rem; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: .75rem; font-weight: 600; line-height: 1.4rem; text-align: center; }
+.buy-row { display: flex; gap: .75rem; align-items: center; margin: .5rem 0 1rem; }
+.qty-select { display: inline-flex; align-items: center; gap: .4rem; font-weight: 500; }
+.qty-select select { font: inherit; padding: .45rem .5rem; border: 1px solid #c9c9c9; border-radius: var(--radius); }
+.warnings { margin: .35rem 0 0; padding-left: 1.2rem; }
+.cart-layout { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
+@media (min-width: 860px) { .cart-layout { grid-template-columns: minmax(0, 1fr) 340px; } }
+.cart-lines { list-style: none; margin: 0 0 1rem; padding: 0; }
+.cart-line { display: grid; grid-template-columns: 84px 1fr auto auto; gap: 1rem; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.cart-line-image { display: block; width: 84px; }
+.cart-line-info p { margin: .15rem 0; }
+.cart-line-info a { color: inherit; text-decoration: none; }
+.cart-line-total { font-weight: 600; margin: 0; min-width: 5.5rem; text-align: right; }
+.qty { display: inline-flex; align-items: center; border: 1px solid #c9c9c9; border-radius: var(--radius); }
+.qty button { font: inherit; width: 2.2rem; height: 2.2rem; border: 0; background: none; cursor: pointer; }
+.qty button:disabled { color: #bbb; cursor: not-allowed; }
+.qty span { min-width: 1.8rem; text-align: center; font-weight: 600; }
+@media (max-width: 560px) { .cart-line { grid-template-columns: 64px 1fr; } .cart-line-image { width: 64px; } .cart-line-total { text-align: left; } }
+.cart-summary { margin-top: 0; }
+.coupon-form label { display: block; font-weight: 500; margin-bottom: .3rem; }
+.coupon-row { display: flex; gap: .5rem; }
+.coupon-row input { flex: 1; min-width: 0; font: inherit; padding: .4rem .6rem; border: 1px solid #c9c9c9; border-radius: var(--radius); text-transform: uppercase; }
+.coupon-applied { margin: 0 0 .5rem; }
+.summary { display: grid; grid-template-columns: 1fr auto; gap: .45rem 1rem; margin: 1.25rem 0; }
+.summary dt { margin: 0; }
+.summary dd { margin: 0; text-align: right; }
+.summary .summary-note { grid-column: 1 / -1; text-align: left; font-size: .85rem; color: var(--accent); }
+.summary .summary-total { font-weight: 700; font-size: 1.1rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+.button-block { width: 100%; }

@@ -36,4 +36,17 @@ return [
         // Vide = fichiers compilés de public/build (`npm run build`)
         'dev_server' => '',
     ],
+
+    'shipping' => [
+        // Frais par pays de livraison, en centimes, dans la devise du pays
+        'rates' => [
+            'FR' => ['fee' => 490, 'currency' => 'EUR'],
+            'DE' => ['fee' => 590, 'currency' => 'EUR'],
+            'ES' => ['fee' => 590, 'currency' => 'EUR'],
+            'GB' => ['fee' => 499, 'currency' => 'GBP'],
+            'US' => ['fee' => 799, 'currency' => 'USD'],
+        ],
+        // Livraison offerte à partir de ce sous-total après remise (centimes, par devise)
+        'free_from' => ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000],
+    ],
 ];

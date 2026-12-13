@@ -20,7 +20,10 @@ export default function HomePage() {
 
     return (
         <>
-            {collection ? (
+            {/* Pendant le chargement : bandeau vide, pour ne pas afficher le mauvais titre une fraction de seconde */}
+            {home.loading && !home.data ? (
+                <section className="hero" aria-busy="true"><h1>&nbsp;</h1></section>
+            ) : collection ? (
                 <section className="hero hero-collection">
                     <p className="eyebrow">New collection · launched {longDate(collection.launch_date)}</p>
                     <h1>{collection.name}</h1>
