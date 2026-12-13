@@ -7,7 +7,6 @@ declare(strict_types=1);
  */
 
 use App\Core\App;
-use App\Core\Csrf;
 
 if (!function_exists('e')) {
     /** Échappe toute valeur affichée dans du HTML. */
@@ -41,12 +40,5 @@ if (!function_exists('asset')) {
         $file = App::rootPath('public/assets/' . $path);
         $version = is_file($file) ? '?v=' . filemtime($file) : '';
         return url('/assets/' . $path) . $version;
-    }
-}
-
-if (!function_exists('csrf_field')) {
-    function csrf_field(): string
-    {
-        return Csrf::field();
     }
 }

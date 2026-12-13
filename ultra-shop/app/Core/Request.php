@@ -140,31 +140,6 @@ final class Request
         return (string) ($this->server['QUERY_STRING'] ?? http_build_query($this->query));
     }
 
-    /** Chemin + query, relatif au dossier de base : "/account?tab=orders" */
-    public function pathWithQuery(): string
-    {
-        $qs = $this->queryString();
-        return $this->path . ($qs !== '' ? '?' . $qs : '');
-    }
-
-    /**
-     * Valide une cible de redirection : seulement un chemin interne qui commence par un seul "/".
-     * Refuse "//evil.example", "/\evil", "https://...", les caractères de contrôle.
-     */
-    public static function safeInternalPath(mixed $target, string $default = '/'): string
-    {
-        if (!is_string($target) || $target === '' || strlen($target) > 2000) {
-            return $default;
-        }
-        if ($target[0] !== '/' || (isset($target[1]) && ($target[1] === '/' || $target[1] === '\\'))) {
-            return $default;
-        }
-        if (preg_match('/[\x00-\x1F\x7F\\\\]/', $target)) {
-            return $default; // caractères de contrôle ou antislash
-        }
-        return $target;
-    }
-
     public function isMethod(string $method): bool
     {
         return $this->method === strtoupper($method);

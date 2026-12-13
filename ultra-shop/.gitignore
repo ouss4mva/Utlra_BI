@@ -10,6 +10,10 @@
 /storage/throttle/*
 !/storage/throttle/.gitkeep
 
+# Frontend React : dépendances npm et fichiers compilés (npm run build)
+/frontend/node_modules/
+/public/build/
+
 # Éditeurs et système
 .idea/
 .vscode/
