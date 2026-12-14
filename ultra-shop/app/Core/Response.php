@@ -119,12 +119,19 @@ final class Response
             $protocol = (string) ($_SERVER['SERVER_PROTOCOL'] ?? '');
             $protocol = preg_match('#^HTTP/\d(\.\d)?$#', $protocol) ? $protocol : 'HTTP/1.1';
             header(sprintf('%s %d %s', $protocol, $this->status, self::statusText($this->status)), true, $this->status);
-            // En-têtes de sécurité par défaut
+            // En-têtes de sécurité par défaut (la CSP ne limite pas les scripts : PayPal et Vite en dev restent possibles)
             $defaults = [
                 'X-Content-Type-Options' => 'nosniff',
                 'X-Frame-Options' => 'DENY',
                 'Referrer-Policy' => 'strict-origin-when-cross-origin',
+                'Content-Security-Policy' => "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+                'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(self "https://www.paypal.com")',
+                'X-Permitted-Cross-Domain-Policies' => 'none',
             ];
+            $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+            if ($https !== '' && $https !== 'off') {
+                $defaults['Strict-Transport-Security'] = 'max-age=31536000'; // HTTPS seulement
+            }
             foreach ($this->headers + $defaults as $name => $value) {
                 header($name . ': ' . str_replace(["\r", "\n"], '', $value), true);
             }

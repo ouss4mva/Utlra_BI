@@ -41,6 +41,25 @@ final class Shipment extends Model
     }
 
     /**
+     * Livraison : statut 'delivered', delivered_at = maintenant, jamais avant shipped_at (GREATEST).
+     * UPDATE conditionnel (expédition en cours) : true si la ligne a changé.
+     */
+    public function markDelivered(int $orderId, string $now): bool
+    {
+        return $this->execute(
+            "UPDATE shipments SET status = 'delivered', delivered_at = GREATEST(:now, shipped_at)
+              WHERE order_id = :id AND status IN ('preparing', 'in_transit') AND shipped_at IS NOT NULL",
+            ['now' => $now, 'id' => $orderId]
+        ) === 1;
+    }
+
+    /** Nombre d'expéditions d'une commande (test de concurrence : jamais plus d'une). */
+    public function countByOrder(int $orderId): int
+    {
+        return (int) $this->fetchValue('SELECT COUNT(*) FROM shipments WHERE order_id = :id', ['id' => $orderId]);
+    }
+
+    /**
      * Ligne SQL -> tableau (aussi utilisé par Order, qui joint shipments avec les mêmes alias).
      * @param array<string, mixed> $r colonnes carrier, tracking_number, shipment_status, shipped_at, delivered_at
      * @return array{carrier:string, tracking_number:?string, status:string, shipped_at:?string, delivered_at:?string}

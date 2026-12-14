@@ -13,5 +13,7 @@ use App\Controllers\SpaController;
 use App\Core\Router;
 
 return static function (Router $router): void {
+    // Espace admin : visiteur -> page de connexion, client non admin -> 404 (même page que toute URL inconnue)
+    $router->get('/admin{rest:(?:/.*)?}', [SpaController::class, 'admin']);
     $router->get('/{path:(?!api(?:/|$)).*}', [SpaController::class, 'show'], ['utm']);
 };

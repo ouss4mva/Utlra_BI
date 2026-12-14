@@ -32,6 +32,23 @@ final class Money
         return $m[1] === '-' ? -$total : $total;
     }
 
+    /**
+     * Saisie d'un montant par l'admin : texte décimal à point ("49.90", "49.9", "49"), 2 décimales maximum,
+     * strictement positif, au plus 8 chiffres avant le point (DECIMAL(10,2)). null si refusé
+     * ("49,90", "1.999", "-5", "0", "", flottant ou autre type).
+     */
+    public static function parsePositive(mixed $input): ?int
+    {
+        if (is_int($input)) {
+            $input = (string) $input;
+        }
+        if (!is_string($input) || !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', trim($input))) {
+            return null;
+        }
+        $cents = self::toCents(trim($input));
+        return $cents > 0 ? $cents : null;
+    }
+
     /** 4990 -> "49.90" (format attendu par une colonne DECIMAL). */
     public static function fromCents(int $cents): string
     {

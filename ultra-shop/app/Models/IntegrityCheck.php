@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 /**
- * Contrôles de cohérence des commandes, retours et avis, pour l'ETL (scripts/check_integrity.php).
+ * Contrôles de cohérence des commandes, retours, avis, codes promo et catalogue, pour l'ETL (scripts/check_integrity.php).
  * Chaque contrôle compte les lignes en violation : 0 partout = données cohérentes.
+ * WARNINGS : situations permises mais à surveiller (affichées, sans faire échouer le script).
  */
 final class IntegrityCheck extends Model
 {
@@ -61,6 +62,26 @@ final class IntegrityCheck extends Model
               JOIN order_items oi ON oi.order_item_id = r.order_item_id
               JOIN orders o ON o.order_id = oi.order_id
              WHERE o.status <> 'delivered'",
+        // Administration (prompt 7) : machines d'état, codes promo, catalogue
+        "Cancelled order whose payment is neither 'failed' nor 'refunded'" => "
+            SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.order_id
+             WHERE o.status = 'cancelled' AND p.status NOT IN ('failed', 'refunded')",
+        "Delivered order whose shipment is not 'delivered'" => "
+            SELECT COUNT(*) FROM orders o JOIN shipments s ON s.order_id = o.order_id
+             WHERE o.status = 'delivered' AND (s.status <> 'delivered' OR s.delivered_at IS NULL)",
+        'coupons.times_used differs from its non-cancelled orders' => "
+            SELECT COUNT(*) FROM coupons c
+             WHERE c.times_used <> (SELECT COUNT(*) FROM orders o WHERE o.coupon_id = c.coupon_id AND o.status <> 'cancelled')",
+        'Active product without its 3 prices (EUR, GBP, USD)' => "
+            SELECT COUNT(*) FROM products p
+             WHERE p.is_active = 1
+               AND (SELECT COUNT(*) FROM product_prices pp
+                     WHERE pp.product_id = p.product_id AND pp.currency_code IN ('EUR', 'GBP', 'USD') AND pp.price > 0) < 3",
+        "Received or refunded return on an order that is not delivered" => "
+            SELECT COUNT(*) FROM returns r
+              JOIN order_items oi ON oi.order_item_id = r.order_item_id
+              JOIN orders o ON o.order_id = oi.order_id
+             WHERE r.status IN ('received', 'refunded') AND o.status <> 'delivered'",
         'Review by a customer who never received the product' => "
             SELECT COUNT(*) FROM reviews rv
              WHERE NOT EXISTS (
@@ -70,11 +91,29 @@ final class IntegrityCheck extends Model
                     WHERE o.customer_id = rv.customer_id AND o.status = 'delivered' AND v.product_id = rv.product_id)",
     ];
 
+    /** Avertissements : permis (l'admin peut désactiver la dernière variante), mais le produit n'est plus achetable */
+    private const WARNINGS = [
+        'Active product without any active variant' => '
+            SELECT COUNT(*) FROM products p
+             WHERE p.is_active = 1
+               AND NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.product_id AND v.is_active = 1)',
+    ];
+
     /** @return array<string, int> libellé => nombre de violations */
     public function run(): array
     {
         $result = [];
         foreach (self::CHECKS as $label => $sql) {
+            $result[$label] = (int) $this->fetchValue($sql);
+        }
+        return $result;
+    }
+
+    /** @return array<string, int> libellé => nombre de cas */
+    public function warnings(): array
+    {
+        $result = [];
+        foreach (self::WARNINGS as $label => $sql) {
             $result[$label] = (int) $this->fetchValue($sql);
         }
         return $result;

@@ -147,6 +147,87 @@ final class ProductVariant extends Model
     }
 
     /**
+     * Ajustement de stock (admin, retour reçu) : stock_qty + delta, seulement si le résultat reste >= 0.
+     * true si la ligne a changé. (Deux paramètres distincts : PDO natif refuse un nom répété.)
+     */
+    public function adjustStock(int $variantId, int $delta): bool
+    {
+        return $this->execute(
+            'UPDATE product_variants SET stock_qty = stock_qty + :delta WHERE variant_id = :id AND stock_qty + :check >= 0',
+            ['delta' => $delta, 'id' => $variantId, 'check' => $delta]
+        ) === 1;
+    }
+
+    /**
+     * Toutes les variantes d'un produit, actives ou non, avec leur stock (admin).
+     * @return list<array{id:int, product_id:int, sku:string, size:string, color:string, stock_qty:int, is_active:bool}>
+     */
+    public function listForAdmin(int $productId): array
+    {
+        return array_map([self::class, 'mapAdmin'], $this->fetchAll(
+            'SELECT variant_id, product_id, sku, size, color, stock_qty, is_active
+               FROM product_variants WHERE product_id = :id ORDER BY color, variant_id',
+            ['id' => $productId]
+        ));
+    }
+
+    /** Une variante, active ou non (admin). @return array<string, mixed>|null voir mapAdmin() */
+    public function findForAdmin(int $variantId): ?array
+    {
+        $r = $this->fetchOne(
+            'SELECT variant_id, product_id, sku, size, color, stock_qty, is_active FROM product_variants WHERE variant_id = :id',
+            ['id' => $variantId]
+        );
+        return $r === null ? null : self::mapAdmin($r);
+    }
+
+    /** Activation (UPDATE conditionnel) : true si la ligne a changé. */
+    public function setActive(int $variantId, bool $active): bool
+    {
+        return $this->execute(
+            'UPDATE product_variants SET is_active = :active WHERE variant_id = :id AND is_active <> :current',
+            ['active' => $active ? 1 : 0, 'id' => $variantId, 'current' => $active ? 1 : 0]
+        ) === 1;
+    }
+
+    public function skuExists(string $sku): bool
+    {
+        return $this->fetchValue('SELECT 1 FROM product_variants WHERE sku = :sku', ['sku' => $sku]) !== null;
+    }
+
+    /** Cette taille et ce coloris existent-ils déjà pour ce produit ? */
+    public function comboExists(int $productId, string $size, string $color): bool
+    {
+        return $this->fetchValue(
+            'SELECT 1 FROM product_variants WHERE product_id = :id AND size = :size AND color = :color',
+            ['id' => $productId, 'size' => $size, 'color' => $color]
+        ) !== null;
+    }
+
+    /** Variantes actives d'un produit (à lire sous le verrou du produit). */
+    public function countActiveForProduct(int $productId): int
+    {
+        return (int) $this->fetchValue(
+            'SELECT COUNT(*) FROM product_variants WHERE product_id = :id AND is_active = 1',
+            ['id' => $productId]
+        );
+    }
+
+    /** @return array{id:int, product_id:int, sku:string, size:string, color:string, stock_qty:int, is_active:bool} */
+    private static function mapAdmin(array $r): array
+    {
+        return [
+            'id' => (int) $r['variant_id'],
+            'product_id' => (int) $r['product_id'],
+            'sku' => (string) $r['sku'],
+            'size' => (string) $r['size'],
+            'color' => (string) $r['color'],
+            'stock_qty' => (int) $r['stock_qty'],
+            'is_active' => (int) $r['is_active'] === 1,
+        ];
+    }
+
+    /**
      * Libellés "Nom (Coloris, Taille)" de variantes, actives ou non (messages d'erreur).
      * @param list<int> $variantIds
      * @return array<int, string>

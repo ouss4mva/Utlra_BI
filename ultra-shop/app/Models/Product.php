@@ -152,6 +152,143 @@ final class Product extends Model
         return $this->db->lastInsertId();
     }
 
+    /** Colonnes modifiables par l'admin (liste blanche) ; slug, created_at et updated_at n'y sont jamais. */
+    public const EDITABLE = ['category_id', 'collection_id', 'name', 'description', 'gender', 'material', 'unit_cost_eur', 'image_url'];
+
+    /**
+     * Modification admin : seules les colonnes de EDITABLE (unit_cost_eur en centimes).
+     * Les commandes passées gardent leurs prix et coûts (copiés dans order_items à la commande).
+     * @param array<string, mixed> $data
+     */
+    public function update(int $productId, array $data): void
+    {
+        $set = [];
+        $params = ['id' => $productId];
+        foreach (self::EDITABLE as $column) {
+            if (!array_key_exists($column, $data)) {
+                continue;
+            }
+            $set[] = "{$column} = :{$column}";
+            $params[$column] = $column === 'unit_cost_eur' ? Money::fromCents((int) $data[$column]) : $data[$column];
+        }
+        if ($set !== []) {
+            $this->execute('UPDATE products SET ' . implode(', ', $set) . ' WHERE product_id = :id', $params);
+        }
+    }
+
+    /** Activation (UPDATE conditionnel) : true si la ligne a changé. */
+    public function setActive(int $productId, bool $active): bool
+    {
+        return $this->execute(
+            'UPDATE products SET is_active = :active WHERE product_id = :id AND is_active <> :current',
+            ['active' => $active ? 1 : 0, 'id' => $productId, 'current' => $active ? 1 : 0]
+        ) === 1;
+    }
+
+    /**
+     * Verrou sur le produit (SELECT ... FOR UPDATE) : sérialise activation, variantes et modification.
+     * @return array{id:int, is_active:bool, name:string}|null
+     */
+    public function lockById(int $productId): ?array
+    {
+        $r = $this->fetchOne('SELECT product_id, is_active, name FROM products WHERE product_id = :id FOR UPDATE', ['id' => $productId]);
+        return $r === null ? null : ['id' => (int) $r['product_id'], 'is_active' => (int) $r['is_active'] === 1, 'name' => (string) $r['name']];
+    }
+
+    /** Produit actif ou non, avec catégorie et collection (admin). @return array<string, mixed>|null */
+    public function findForAdmin(int $productId): ?array
+    {
+        $r = $this->fetchOne(
+            'SELECT p.product_id, p.category_id, p.collection_id, p.name, p.slug, p.description, p.gender, p.material,
+                    p.unit_cost_eur, p.image_url, p.is_active, p.created_at, p.updated_at,
+                    c.name AS category_name, col.name AS collection_name
+               FROM products p
+               JOIN categories c ON c.category_id = p.category_id
+               JOIN collections col ON col.collection_id = p.collection_id
+              WHERE p.product_id = :id',
+            ['id' => $productId]
+        );
+        return $r === null ? null : [
+            'id' => (int) $r['product_id'],
+            'category_id' => (int) $r['category_id'],
+            'category_name' => (string) $r['category_name'],
+            'collection_id' => (int) $r['collection_id'],
+            'collection_name' => (string) $r['collection_name'],
+            'name' => (string) $r['name'],
+            'slug' => (string) $r['slug'],
+            'description' => $r['description'] === null ? null : (string) $r['description'],
+            'gender' => (string) $r['gender'],
+            'material' => $r['material'] === null ? null : (string) $r['material'],
+            'unit_cost_eur' => Money::toCents((string) $r['unit_cost_eur']),
+            'image_url' => self::nullableString($r['image_url']),
+            'is_active' => (int) $r['is_active'] === 1,
+            'created_at' => (string) $r['created_at'],
+            'updated_at' => (string) $r['updated_at'],
+        ];
+    }
+
+    /**
+     * Liste admin (produits actifs ou non), les plus récents d'abord. Deux requêtes (total + page).
+     * Par produit : prix EUR/GBP/USD, nombre de variantes actives et stock total des variantes actives.
+     * @param array{collection_id?:?int, category_id?:?int, active?:?bool, q?:?string} $f
+     * @return array{items:list<array<string, mixed>>, total:int}
+     */
+    public function adminList(array $f, int $page, int $perPage): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+        foreach (['collection_id' => 'p.collection_id', 'category_id' => 'p.category_id'] as $key => $column) {
+            if (($f[$key] ?? null) !== null) {
+                $where[] = "{$column} = :{$key}";
+                $params[$key] = $f[$key];
+            }
+        }
+        if (($f['active'] ?? null) !== null) {
+            $where[] = 'p.is_active = :active';
+            $params['active'] = $f['active'] ? 1 : 0;
+        }
+        if (($f['q'] ?? null) !== null) {
+            $where[] = "(p.name LIKE :q ESCAPE '!' OR p.slug LIKE :q2 ESCAPE '!')";
+            $params['q'] = self::likeContains($f['q']);
+            $params['q2'] = $params['q'];
+        }
+        $sql = implode(' AND ', $where);
+        $total = (int) $this->fetchValue("SELECT COUNT(*) FROM products p WHERE {$sql}", $params);
+        $rows = $this->fetchAll(
+            "SELECT p.product_id, p.name, p.slug, p.gender, p.is_active, p.image_url, p.created_at,
+                    c.name AS category_name, col.name AS collection_name,
+                    (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'EUR') AS price_eur,
+                    (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'GBP') AS price_gbp,
+                    (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'USD') AS price_usd,
+                    (SELECT COUNT(*) FROM product_variants v WHERE v.product_id = p.product_id AND v.is_active = 1) AS active_variants,
+                    (SELECT COALESCE(SUM(v.stock_qty), 0) FROM product_variants v WHERE v.product_id = p.product_id AND v.is_active = 1) AS stock
+               FROM products p
+               JOIN categories c ON c.category_id = p.category_id
+               JOIN collections col ON col.collection_id = p.collection_id
+              WHERE {$sql}
+              ORDER BY p.created_at DESC, p.product_id DESC
+              LIMIT :limit OFFSET :offset",
+            $params + ['limit' => $perPage, 'offset' => ($page - 1) * $perPage]
+        );
+        $cents = static fn (mixed $v): ?int => $v === null ? null : Money::toCents((string) $v);
+        return [
+            'items' => array_map(static fn (array $r): array => [
+                'id' => (int) $r['product_id'],
+                'name' => (string) $r['name'],
+                'slug' => (string) $r['slug'],
+                'gender' => (string) $r['gender'],
+                'is_active' => (int) $r['is_active'] === 1,
+                'image_url' => self::nullableString($r['image_url']),
+                'category' => (string) $r['category_name'],
+                'collection' => (string) $r['collection_name'],
+                'prices' => ['EUR' => $cents($r['price_eur']), 'GBP' => $cents($r['price_gbp']), 'USD' => $cents($r['price_usd'])],
+                'active_variants' => (int) $r['active_variants'],
+                'stock' => (int) $r['stock'],
+            ], $rows),
+            'total' => $total,
+        ];
+    }
+
     /** Le slug existe-t-il (produit actif ou non) ? */
     public function slugExists(string $slug): bool
     {

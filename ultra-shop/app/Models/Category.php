@@ -33,6 +33,36 @@ final class Category extends Model
         return array_values($families);
     }
 
+    /**
+     * Catégories feuilles (sans sous-catégorie) : les seules où l'on range un produit.
+     * @return list<array{id:int, name:string, family:?string}>
+     */
+    public function leaves(): array
+    {
+        $rows = $this->fetchAll(
+            'SELECT c.category_id, c.name, f.name AS family
+               FROM categories c
+               LEFT JOIN categories f ON f.category_id = c.parent_id
+              WHERE NOT EXISTS (SELECT 1 FROM categories ch WHERE ch.parent_id = c.category_id)
+              ORDER BY f.name, c.name'
+        );
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['category_id'],
+            'name' => (string) $r['name'],
+            'family' => $r['family'] === null ? null : (string) $r['family'],
+        ], $rows);
+    }
+
+    /** La catégorie existe-t-elle et n'a-t-elle aucune sous-catégorie ? */
+    public function isLeaf(int $categoryId): bool
+    {
+        return $this->fetchValue(
+            'SELECT 1 FROM categories c
+              WHERE c.category_id = :id AND NOT EXISTS (SELECT 1 FROM categories ch WHERE ch.parent_id = c.category_id)',
+            ['id' => $categoryId]
+        ) !== null;
+    }
+
     /** @return array{id:int, parent_id:?int, name:string, slug:string}|null */
     public function findBySlug(string $slug): ?array
     {

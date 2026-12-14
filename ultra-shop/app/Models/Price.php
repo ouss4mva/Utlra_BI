@@ -11,6 +11,25 @@ use App\Core\Money;
  */
 final class Price extends Model
 {
+    /** Devises vendues : un produit actif a un prix dans chacune */
+    public const CURRENCIES = ['EUR', 'GBP', 'USD'];
+
+    /**
+     * Prix d'un produit dans toutes ses devises.
+     * @return array<string, int> devise => centimes
+     */
+    public function forProduct(int $productId): array
+    {
+        $prices = [];
+        foreach ($this->fetchAll(
+            'SELECT currency_code, price FROM product_prices WHERE product_id = :id ORDER BY currency_code',
+            ['id' => $productId]
+        ) as $r) {
+            $prices[(string) $r['currency_code']] = Money::toCents((string) $r['price']);
+        }
+        return $prices;
+    }
+
     /**
      * Prix de plusieurs produits dans une devise, en une requête.
      * @param list<int> $productIds

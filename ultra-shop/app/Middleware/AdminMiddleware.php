@@ -11,15 +11,15 @@ use App\Core\Response;
 use Closure;
 
 /**
- * Réservé au rôle admin : sinon 403 (page d'erreur ou JSON selon la requête).
- * À placer après AuthMiddleware pour qu'un visiteur soit d'abord invité à se connecter.
+ * Réservé au rôle admin. Un client connecté non admin reçoit 404 : on ne révèle pas l'existence de l'espace admin.
+ * À placer après AuthMiddleware, qui renvoie 401 à un visiteur.
  */
 final class AdminMiddleware implements MiddlewareInterface
 {
     public function handle(Request $request, Closure $next): Response
     {
         if (!Auth::isAdmin()) {
-            throw new HttpException(403, 'Forbidden');
+            throw HttpException::notFound();
         }
         return $next($request);
     }

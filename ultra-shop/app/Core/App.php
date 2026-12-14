@@ -27,6 +27,7 @@ final class App
         require_once __DIR__ . '/helpers.php';
 
         Logger::init(self::$root . '/storage/logs');
+        AuditLog::init(self::$root . '/storage/logs/admin_audit.log');
         View::init(self::$root . '/app/Views');
         ErrorHandler::register();
 

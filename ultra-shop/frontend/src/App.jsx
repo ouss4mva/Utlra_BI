@@ -1,5 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
-import { RequireAuth, RequireGuest } from './components/guards.jsx';
+import { RequireAdmin, RequireAuth, RequireGuest } from './components/guards.jsx';
 import Layout from './components/Layout.jsx';
 import AccountLayout from './pages/account/AccountLayout.jsx';
 import OrderDetailPage from './pages/account/OrderDetailPage.jsx';
@@ -17,6 +18,9 @@ import OrderConfirmationPage from './pages/OrderConfirmationPage.jsx';
 import ProductPage from './pages/ProductPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import ShopPage from './pages/ShopPage.jsx';
+
+// Espace admin : fichier JavaScript séparé, chargé seulement quand un admin l'ouvre
+const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
 
 /** Pages de l'application. Toute URL hors /api est servie par PHP avec la même coquille. */
 export default function App() {
@@ -48,6 +52,13 @@ export default function App() {
                     <Route path="checkout" element={<CheckoutPage />} />
                     <Route path="orders/:id/confirmation" element={<OrderConfirmationPage />} />
                 </Route>
+
+                {/* Administration (PHP refuse déjà /admin aux visiteurs et aux clients) */}
+                <Route path="admin/*" element={(
+                    <RequireAdmin>
+                        <Suspense fallback={<p className="muted">Loading…</p>}><AdminApp /></Suspense>
+                    </RequireAdmin>
+                )} />
 
                 <Route path="*" element={<NotFoundPage />} />
             </Route>

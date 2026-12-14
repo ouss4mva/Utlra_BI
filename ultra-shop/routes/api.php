@@ -6,12 +6,17 @@ declare(strict_types=1);
  * API JSON, toutes les routes sous /api/v1. C'est la seule interface du frontend React.
  * Réponses : {"ok":true,"data":...} ou {"ok":false,"error":"...","fields":{...}}.
  * Toute requête POST/PUT/PATCH/DELETE exige l'en-tête X-CSRF-Token (jeton : GET /api/v1/csrf).
- * Middlewares par route : auth (401), guest (409), admin (403, après auth).
+ * Middlewares par route : auth (401), guest (409), admin (404 pour un client non admin, après auth).
  */
 
 use App\Controllers\Api\AccountApiController;
 use App\Controllers\Api\AccountOrderApiController;
 use App\Controllers\Api\AdminApiController;
+use App\Controllers\Api\AdminCollectionApiController;
+use App\Controllers\Api\AdminCouponApiController;
+use App\Controllers\Api\AdminOrderApiController;
+use App\Controllers\Api\AdminProductApiController;
+use App\Controllers\Api\AdminReturnApiController;
 use App\Controllers\Api\AuthApiController;
 use App\Controllers\Api\CartApiController;
 use App\Controllers\Api\CatalogApiController;
@@ -82,8 +87,37 @@ return static function (Router $router): void {
             $a->post('/reviews', [ReviewApiController::class, 'store']);
         });
 
+        // Administration : visiteur 401, client non admin 404 (l'espace admin n'est pas révélé)
         $r->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], static function (Router $a): void {
+            $id = '{id:\d{1,9}}';
             $a->get('/ping', [AdminApiController::class, 'ping']);
+            $a->get('/stats', [AdminApiController::class, 'stats']);
+
+            $a->get('/products', [AdminProductApiController::class, 'index']);
+            $a->post('/products', [AdminProductApiController::class, 'store']);
+            $a->get('/products/options', [AdminProductApiController::class, 'options']);
+            $a->get("/products/{$id}", [AdminProductApiController::class, 'show']);
+            $a->put("/products/{$id}", [AdminProductApiController::class, 'update']);
+            $a->post("/products/{$id}/activation", [AdminProductApiController::class, 'activation']);
+            $a->post("/products/{$id}/variants", [AdminProductApiController::class, 'addVariant']);
+            $a->patch("/variants/{$id}", [AdminProductApiController::class, 'updateVariant']);
+            $a->post("/variants/{$id}/stock", [AdminProductApiController::class, 'adjustStock']);
+
+            $a->get('/orders', [AdminOrderApiController::class, 'index']);
+            $a->get("/orders/{$id}", [AdminOrderApiController::class, 'show']);
+            $a->post("/orders/{$id}/action", [AdminOrderApiController::class, 'action']);
+
+            $a->get('/returns', [AdminReturnApiController::class, 'index']);
+            $a->post("/returns/{$id}/transition", [AdminReturnApiController::class, 'transition']);
+
+            $a->get('/coupons', [AdminCouponApiController::class, 'index']);
+            $a->post('/coupons', [AdminCouponApiController::class, 'store']);
+            $a->put("/coupons/{$id}", [AdminCouponApiController::class, 'update']);
+            $a->post("/coupons/{$id}/activation", [AdminCouponApiController::class, 'activation']);
+
+            $a->get('/collections', [AdminCollectionApiController::class, 'index']);
+            $a->post('/collections', [AdminCollectionApiController::class, 'store']);
+            $a->put("/collections/{$id}", [AdminCollectionApiController::class, 'update']);
         });
     });
 };

@@ -48,6 +48,8 @@ return [
         ],
         // Livraison offerte à partir de ce sous-total après remise (centimes, par devise)
         'free_from' => ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000],
+        // Transporteurs proposés à l'admin lors de l'expédition
+        'carriers' => ['Colissimo', 'DHL', 'UPS', 'Royal Mail', 'FedEx'],
     ],
 
     'returns' => [
