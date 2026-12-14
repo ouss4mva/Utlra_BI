@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Alert from '../components/Alert.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 import Field from '../components/Field.jsx';
+import Button from '../components/ui/Button.jsx';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 
 /** Connexion. La redirection vers ?next= est faite par RequireGuest dès que le client est connecté. */
@@ -30,10 +32,11 @@ export default function LoginPage() {
     }
 
     return (
-        <section className="form-page form-narrow">
-            <h1>Sign in</h1>
-            <p className="muted">New to Ultra? <Link to="/register">Create an account</Link></p>
-
+        <AuthLayout
+            title="Sign in"
+            intro={<>New to Ultra? <Link to="/register">Create an account</Link></>}
+            aside={{ title: 'Welcome back.', points: ['Follow your orders and deliveries', 'Request a return in a few clicks', 'Review the pieces you received'] }}
+        >
             <Alert type="error">{error}</Alert>
 
             <form className="form" onSubmit={handleSubmit}>
@@ -49,10 +52,10 @@ export default function LoginPage() {
                         value={password} onChange={(e) => setPassword(e.target.value)}
                     />
                 </Field>
-                <button type="submit" className="button" disabled={submitting}>
+                <Button type="submit" size="lg" block loading={submitting}>
                     {submitting ? 'Signing in…' : 'Sign in'}
-                </button>
+                </Button>
             </form>
-        </section>
+        </AuthLayout>
     );
 }

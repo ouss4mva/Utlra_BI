@@ -4,6 +4,9 @@ import { api } from '../api/client.js';
 import Alert from '../components/Alert.jsx';
 import Field from '../components/Field.jsx';
 import PayPalButtons from '../components/PayPalButtons.jsx';
+import Button from '../components/ui/Button.jsx';
+import Icon from '../components/ui/Icon.jsx';
+import { EmptyState, ErrorState, Skeleton } from '../components/ui/States.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useShop } from '../shop/ShopContext.jsx';
@@ -13,6 +16,12 @@ const METHOD_LABELS = {
     paypal: 'PayPal',
     bank_transfer: 'Bank transfer',
     cash_on_delivery: 'Cash on delivery',
+};
+const METHOD_HINTS = {
+    card: 'Paid now, securely.',
+    paypal: 'Paid now in the PayPal window.',
+    bank_transfer: 'Order reserved until the transfer arrives.',
+    cash_on_delivery: 'Pay the courier on delivery.',
 };
 const ONLINE = ['card', 'paypal'];
 
@@ -135,19 +144,25 @@ export default function CheckoutPage() {
     }
 
     if (loadError) {
-        return <Alert type="error">{loadError.message}</Alert>;
+        return <ErrorState title="Checkout is unavailable" message={loadError.message} home />;
     }
     if (!setup || !quote) {
-        return <p className="muted">Loading checkout…</p>;
+        return (
+            <section className="checkout-page" aria-busy="true">
+                <h1>Checkout</h1>
+                <div className="summary-layout">
+                    <div className="checkout-form"><Skeleton height="14rem" /><Skeleton height="10rem" style={{ marginTop: '1.5rem' }} /></div>
+                    <Skeleton className="summary-card" height="18rem" />
+                </div>
+                <p className="visually-hidden" role="status">Loading checkout…</p>
+            </section>
+        );
     }
     if (quote.lines.length === 0) {
         return (
-            <section>
+            <section className="checkout-page">
                 <h1>Checkout</h1>
-                <div className="empty-state">
-                    <p><strong>Your cart is empty.</strong></p>
-                    <Link className="button" to="/shop">Continue shopping</Link>
-                </div>
+                <EmptyState title="Your cart is empty." action={<Link className="button button-primary" to="/shop">Continue shopping</Link>} />
             </section>
         );
     }
@@ -161,15 +176,20 @@ export default function CheckoutPage() {
     return (
         <section className="checkout-page">
             <h1>Checkout</h1>
+            <ol className="checkout-steps" aria-label="Checkout steps">
+                <li className="is-done"><Link to="/cart"><span className="step-mark" aria-hidden="true"><Icon name="check" size={14} /></span>Cart</Link></li>
+                <li className={paypal ? 'is-done' : 'is-current'} aria-current={paypal ? undefined : 'step'}><span className="step-mark" aria-hidden="true">2</span>Delivery &amp; payment</li>
+                <li className={paypal ? 'is-current' : undefined} aria-current={paypal ? 'step' : undefined}><span className="step-mark" aria-hidden="true">3</span>{paypal ? 'Pay with PayPal' : 'Confirmation'}</li>
+            </ol>
             {message && <Alert type={message.type}>{message.text}</Alert>}
 
-            <div className="cart-layout">
+            <div className="summary-layout">
                 <form className="form checkout-form" onSubmit={placeOrder} noValidate>
                     <input type="hidden" name="checkout_nonce" value={nonce} />
                     <input type="hidden" name="expected_total" value={quote.total.amount} />
 
-                    <fieldset disabled={paypal !== null}>
-                        <legend>Delivery address</legend>
+                    <fieldset className="checkout-section" disabled={paypal !== null}>
+                        <legend className="checkout-legend"><span className="checkout-num" aria-hidden="true">1</span>Delivery address</legend>
                         <Field id="address" label="Address" error={errors.address}>
                             <input maxLength={255} required autoComplete="street-address" {...bind('address')} />
                         </Field>
@@ -196,13 +216,16 @@ export default function CheckoutPage() {
                         </div>
                     </fieldset>
 
-                    <fieldset disabled={paypal !== null}>
-                        <legend>Payment</legend>
+                    <fieldset className="checkout-section" disabled={paypal !== null}>
+                        <legend className="checkout-legend"><span className="checkout-num" aria-hidden="true">2</span>Payment</legend>
                         <div className="payment-methods" role="radiogroup" aria-label="Payment method">
                             {setup.payment.methods.map((m) => (
-                                <label key={m} className={`chip${form.payment_method === m ? ' is-selected' : ''}`}>
+                                <label key={m} className={`pay-option${form.payment_method === m ? ' is-selected' : ''}`}>
                                     <input type="radio" name="payment_method" value={m} checked={form.payment_method === m} onChange={() => update('payment_method', m)} />
-                                    {METHOD_LABELS[m] ?? m}
+                                    <span className="pay-option-text">
+                                        <span className="pay-option-name">{METHOD_LABELS[m] ?? m}</span>
+                                        {METHOD_HINTS[m] && <span className="pay-option-hint">{METHOD_HINTS[m]}</span>}
+                                    </span>
                                 </label>
                             ))}
                         </div>
@@ -222,7 +245,7 @@ export default function CheckoutPage() {
                     </fieldset>
 
                     {paypal ? (
-                        <div className="paypal-box">
+                        <div className="paypal-box" aria-live="polite">
                             <p>Order <strong>{paypal.number}</strong> is reserved. Complete the payment:</p>
                             <PayPalButtons
                                 clientId={setup.payment.paypal_client_id}
@@ -232,14 +255,17 @@ export default function CheckoutPage() {
                             />
                         </div>
                     ) : (
-                        <button type="submit" className="button button-block" disabled={placing || quoting || blocked}>
-                            {placing ? 'Placing order…' : `Place order · ${quote.total.formatted}`}
-                        </button>
+                        <div className="checkout-submit">
+                            <Button type="submit" size="lg" block loading={placing} disabled={quoting || blocked}>
+                                {placing ? 'Placing order…' : `Place order · ${quote.total.formatted}`}
+                            </Button>
+                            <p className="hint">Prices, stock and your promo code are checked again when you place the order.</p>
+                        </div>
                     )}
                 </form>
 
-                <aside className="cart-summary panel" aria-label="Order summary">
-                    <h2>Order summary</h2>
+                <aside className="cart-summary summary-card" aria-label="Order summary">
+                    <h2 className="summary-title">Order summary</h2>
                     {quote.currency !== cartCurrency && (
                         <p className="summary-note-box">
                             Your order is charged in <strong>{quote.currency}</strong>, the currency of {quote.country_name}.
@@ -248,21 +274,26 @@ export default function CheckoutPage() {
                     )}
                     {blocked && (
                         <div className="flash flash-error" role="alert">
-                            <ul className="warnings">{quote.problems.map((p) => <li key={p}>{p}</li>)}</ul>
-                            <Link to="/cart">Back to cart</Link>
+                            <div className="flash-body">
+                                <ul className="warnings">{quote.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                                <Link to="/cart">Back to cart</Link>
+                            </div>
                         </div>
                     )}
                     <ul className="checkout-lines">
                         {quote.lines.map((l) => (
                             <li key={l.variant_id}>
-                                <span>{l.quantity} × {l.name} <span className="muted">({l.color}, {l.size})</span></span>
-                                <span>{l.line_total.formatted}</span>
+                                <span className="checkout-line-name">
+                                    <span className="checkout-qty tabular">{l.quantity} ×</span> {l.name}
+                                    <span className="muted small"> ({l.color}, {l.size})</span>
+                                </span>
+                                <span className="tabular">{l.line_total.formatted}</span>
                             </li>
                         ))}
                     </ul>
                     <dl className="summary" aria-busy={quoting}>
                         <dt>Subtotal</dt><dd>{quote.subtotal.formatted}</dd>
-                        {quote.coupon && (<><dt>Discount ({quote.coupon.code}, −{quote.coupon.percent}%)</dt><dd>−{quote.discount.formatted}</dd></>)}
+                        {quote.coupon && (<><dt>Discount ({quote.coupon.code}, −{quote.coupon.percent}%)</dt><dd className="summary-discount">−{quote.discount.formatted}</dd></>)}
                         <dt>Shipping to {quote.country_name}</dt><dd>{quote.shipping.free ? 'Free' : quote.shipping.fee.formatted}</dd>
                         <dt className="summary-total">Total ({quote.currency})</dt><dd className="summary-total">{quote.total.formatted}</dd>
                     </dl>

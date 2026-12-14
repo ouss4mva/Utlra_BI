@@ -11,16 +11,44 @@ namespace App\Models;
  */
 final class Review extends Model
 {
-    /** @return array{average:?float, count:int} moyenne arrondie à 0,1 (null sans avis) */
+    /**
+     * Synthèse des notes d'un produit : moyenne arrondie à 0,1 (null sans avis), nombre, répartition 5 → 1.
+     * @return array{average:?float, count:int, distribution:list<array{rating:int, count:int}>}
+     */
     public function summaryForProduct(int $productId): array
     {
-        $r = $this->fetchOne(
-            'SELECT COUNT(*) AS n, AVG(rating) AS average FROM reviews WHERE product_id = :product_id',
+        $rows = $this->fetchAll(
+            'SELECT rating, COUNT(*) AS n FROM reviews WHERE product_id = :product_id GROUP BY rating',
             ['product_id' => $productId]
-        ) ?? ['n' => 0, 'average' => null];
+        );
+        return self::summarize($rows);
+    }
+
+    /**
+     * Calcul pur (testable) à partir des lignes rating / n : chaque note de 5 à 1 figure, à 0 si absente.
+     * @param list<array{rating:int|string, n:int|string}> $rows
+     * @return array{average:?float, count:int, distribution:list<array{rating:int, count:int}>}
+     */
+    public static function summarize(array $rows): array
+    {
+        $byRating = array_fill(1, 5, 0);
+        foreach ($rows as $row) {
+            $rating = (int) $row['rating'];
+            if ($rating >= 1 && $rating <= 5) {
+                $byRating[$rating] += max(0, (int) $row['n']);
+            }
+        }
+        $count = array_sum($byRating);
+        $total = 0;
+        $distribution = [];
+        for ($rating = 5; $rating >= 1; $rating--) {
+            $total += $rating * $byRating[$rating];
+            $distribution[] = ['rating' => $rating, 'count' => $byRating[$rating]];
+        }
         return [
-            'average' => $r['average'] === null ? null : round((float) $r['average'], 1),
-            'count' => (int) $r['n'],
+            'average' => $count === 0 ? null : round($total / $count, 1),
+            'count' => $count,
+            'distribution' => $distribution,
         ];
     }
 

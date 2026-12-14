@@ -104,20 +104,20 @@
 
 /* Cases à cocher et radios (zone de 44 px) */
 .check { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--tap-min); cursor: pointer; font-size: var(--text-sm); }
-.check-input, .field-check input[type='checkbox'], .filters input[type='radio'], .rating-input input {
+.check-input, .field-check input[type='checkbox'], .filters input[type='radio'], .pay-option input[type='radio'] {
     appearance: none; flex: none;
     width: 1.125rem; height: 1.125rem; margin: 0;
     border: 1px solid var(--color-stone-500); background: var(--color-surface);
     display: inline-grid; place-content: center;
     transition: background-color var(--duration-fast), border-color var(--duration-fast);
 }
-.check-input[type='radio'], .filters input[type='radio'] { border-radius: 50%; }
+.check-input[type='radio'], .filters input[type='radio'], .pay-option input[type='radio'] { border-radius: 50%; }
 .check-input:checked, .field-check input[type='checkbox']:checked { background: var(--color-ink); border-color: var(--color-ink); }
 .check-input[type='checkbox']:checked::after, .field-check input[type='checkbox']:checked::after {
     content: ''; width: 0.6rem; height: 0.35rem; margin-top: -0.15rem;
     border-left: 2px solid var(--color-on-ink); border-bottom: 2px solid var(--color-on-ink); transform: rotate(-45deg);
 }
-.check-input[type='radio']:checked, .filters input[type='radio']:checked { border-color: var(--color-ink); box-shadow: inset 0 0 0 4px var(--color-surface); background: var(--color-ink); }
+.check-input[type='radio']:checked, .filters input[type='radio']:checked, .pay-option input[type='radio']:checked { border-color: var(--color-ink); box-shadow: inset 0 0 0 4px var(--color-surface); background: var(--color-ink); }
 .check-input:focus-visible, .field-check input:focus-visible, .filters input[type='radio']:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .field-check { flex-direction: row; align-items: center; gap: var(--space-3); min-height: var(--tap-min); }
 .field-check label { font-weight: var(--weight-regular); }
@@ -422,3 +422,20 @@ label.chip:has(input:focus-visible) { outline: var(--focus-ring); outline-offset
 .toast-error { background: var(--color-error); }
 .toast-close { width: var(--tap-min); height: var(--tap-min); border: 0; background: transparent; color: inherit; font-size: var(--text-lg); }
 @media (min-width: 900px) { .toasts { left: auto; right: var(--space-6); bottom: var(--space-6); justify-items: end; } }
+
+/* ---------- Note en étoiles (formulaire d'avis) ---------- */
+.review-form { display: grid; gap: var(--space-2); }
+.rating-input { border: 0; padding: 0; margin: 0 0 var(--space-2); display: flex; flex-wrap: wrap; align-items: center; }
+.rating-input legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.rating-input label {
+    position: relative; display: inline-grid; place-items: center;
+    width: var(--tap-min); height: var(--tap-min);
+    font-size: 1.6rem; line-height: 1; color: var(--color-stone-300); cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+.rating-input label:hover { transform: scale(1.08); }
+.rating-input label.is-on { color: var(--color-ink); }
+.rating-input input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.rating-input label:has(input:focus-visible) { outline: var(--focus-ring); outline-offset: -4px; }
+.review-form .button { justify-self: start; }
+.review-form .flash { margin: var(--space-2) 0 0; }

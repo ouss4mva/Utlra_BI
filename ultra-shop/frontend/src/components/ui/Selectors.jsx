@@ -43,11 +43,13 @@ export function ColorSwatches({ colors, value, onChange, legend = 'Colour' }) {
                         type="button"
                         className={`swatch${c.color === value ? ' is-selected' : ''}${c.available ? '' : ' is-soldout'}`}
                         aria-pressed={c.color === value}
-                        aria-label={c.available ? c.color : `${c.color}, sold out`}
                         title={c.available ? c.color : `${c.color} (sold out)`}
                         onClick={() => onChange(c.color)}
                     >
                         <span className="swatch-dot" style={{ background: namedColor(c.color) ?? toneFor(c.color) }} aria-hidden="true" />
+                        {/* Nom lisible par les lecteurs d'écran (et par le texte du bouton) */}
+                        <span className="visually-hidden">{c.color}</span>
+                        {!c.available && <span className="visually-hidden">, sold out</span>}
                     </button>
                 ))}
             </div>

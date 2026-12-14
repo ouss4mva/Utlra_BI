@@ -1,58 +1,5 @@
 /* Ancienne feuille : règles de pages pas encore refaites (supprimée à la fin de la refonte) */
 :root { --ink: #16140f; --paper: #f7f4ee; --muted: #6b655b; --line: #cfc7b9; --soft: #f1ede6; --accent: #3d2bff; --ok: #1e6b45; --ko: #a2261e; --radius: 0; }
-/* Fiche produit */
-.product-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; }
-.product-info h1 { margin: .25rem 0 .5rem; }
-.product-price { font-size: 1.5rem; font-weight: 700; margin: 0 0 .5rem; }
-.availability { font-weight: 600; color: var(--ok); margin: 1rem 0; }
-.availability.is-out { color: var(--ko); }
-.buy-form .button:disabled { opacity: .45; cursor: not-allowed; }
-.product-description { margin-top: 1.5rem; }
-.reviews { list-style: none; padding: 0; margin: 0; }
-.reviews li { border-top: 1px solid var(--line); padding: .75rem 0; }
-.reviews p { margin: .2rem 0; }
-.related { margin-top: 2.5rem; }
-@media (max-width: 760px) {
-    .product-layout { grid-template-columns: 1fr; }
-}
-
-/* ---------- Panier ---------- */
-.buy-row { display: flex; gap: .75rem; align-items: center; margin: .5rem 0 1rem; }
-.cart-layout { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
-@media (min-width: 860px) { .cart-layout { grid-template-columns: minmax(0, 1fr) 340px; } }
-.cart-lines { list-style: none; margin: 0 0 1rem; padding: 0; }
-.cart-line { display: grid; grid-template-columns: 84px 1fr auto auto; gap: 1rem; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); }
-.cart-line-image { display: block; width: 84px; }
-.cart-line-info p { margin: .15rem 0; }
-.cart-line-info a { color: inherit; text-decoration: none; }
-.cart-line-total { font-weight: 600; margin: 0; min-width: 5.5rem; text-align: right; }
-@media (max-width: 560px) { .cart-line { grid-template-columns: 64px 1fr; } .cart-line-image { width: 64px; } .cart-line-total { text-align: left; } }
-.cart-summary { margin-top: 0; }
-.coupon-form label { display: block; font-weight: 500; margin-bottom: .3rem; }
-.coupon-row { display: flex; gap: .5rem; }
-.coupon-row input { flex: 1; min-width: 0; font: inherit; padding: .4rem .6rem; border: 1px solid #c9c9c9; border-radius: var(--radius); text-transform: uppercase; }
-.coupon-applied { margin: 0 0 .5rem; }
-.summary { display: grid; grid-template-columns: 1fr auto; gap: .45rem 1rem; margin: 1.25rem 0; }
-.summary dt { margin: 0; }
-.summary dd { margin: 0; text-align: right; }
-.summary .summary-note { grid-column: 1 / -1; text-align: left; font-size: .85rem; color: var(--accent); }
-.summary .summary-total { font-weight: 700; font-size: 1.1rem; border-top: 1px solid var(--line); padding-top: .6rem; }
-
-/* ---------- Commande ---------- */
-.checkout-form fieldset { border: 0; padding: 0; margin: 0 0 1.5rem; min-width: 0; }
-.checkout-form legend { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .75rem; padding: 0; }
-.payment-methods { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
-.payment-methods input { position: absolute; opacity: 0; pointer-events: none; }
-.payment-methods .chip:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-.paypal-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
-.paypal-buttons { min-height: 3rem; }
-.summary-note-box { background: var(--soft); border-radius: var(--radius); padding: .6rem .8rem; font-size: .9rem; }
-.checkout-lines { list-style: none; margin: 0; padding: 0; }
-.checkout-lines li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
-.order-facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.5rem; margin: 1.5rem 0; }
-.order-facts dt { font-weight: 600; }
-.order-facts dd { margin: 0; }
-
 /* ---------- Espace client ---------- */
 .account-layout { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
 @media (min-width: 820px) { .account-layout { grid-template-columns: 12rem 1fr; } }
@@ -84,14 +31,6 @@
 .plain-list li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .review-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
 .review-grid .panel { margin-top: 0; }
-.my-review { background: var(--soft); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1rem; }
-.rating-input { border: 0; padding: 0; margin: 0 0 .5rem; display: flex; align-items: center; gap: .1rem; flex-wrap: wrap; }
-.rating-input legend { font-weight: 600; font-size: .9rem; margin-bottom: .3rem; padding: 0; width: 100%; }
-.rating-input label { cursor: pointer; font-size: 1.6rem; line-height: 1; color: #c9c9c9; }
-.rating-input label.is-on { color: var(--accent); }
-.rating-input input { position: absolute; opacity: 0; pointer-events: none; }
-.rating-input label:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
-.review-form .flash { margin: .75rem 0 0; }
 
 /* ---------- Espace admin ---------- */
 .toolbar-wrap { flex-wrap: wrap; }

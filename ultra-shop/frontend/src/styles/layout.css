@@ -172,7 +172,7 @@
 .footer-thresholds { list-style: none; display: grid; gap: var(--space-1); margin-bottom: var(--space-4); font-size: var(--text-sm); color: #cfc8bc; }
 .footer-thresholds .is-current { color: var(--color-on-ink); font-weight: var(--weight-semibold); }
 .footer-countries, .footer-note { font-size: var(--text-sm); color: #cfc8bc; }
-.footer-countries { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-wrap: wrap; }
+.footer-col .footer-countries { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-wrap: wrap; gap: 0; }
 .footer-countries li + li::before { content: '·'; margin: 0 var(--space-2); }
 .nav-hello { display: inline-block; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .footer-legal {
