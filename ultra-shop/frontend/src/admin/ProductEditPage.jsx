@@ -6,7 +6,11 @@ import Field from '../components/Field.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
+import { Badge } from '../components/ui/Badge.jsx';
+import Icon from '../components/ui/Icon.jsx';
+import { ErrorState } from '../components/ui/States.jsx';
 import { useAction } from './useAction.js';
+import { useSort } from './useSort.jsx';
 
 const CURRENCIES = ['EUR', 'GBP', 'USD'];
 const REASON_LABELS = { restock: 'Restock', inventory_correction: 'Inventory correction', damaged: 'Damaged', other: 'Other' };
@@ -26,17 +30,17 @@ export default function ProductEditPage() {
     usePageTitle(isNew ? 'New product' : product ? `Edit ${product.name}` : 'Product');
 
     if (!valid || error?.status === 404) return <NotFoundPage />;
-    if (error || optionsError) return <Alert type="error">{(error || optionsError).message}</Alert>;
-    if (!options || (!isNew && !product)) return <p className="muted">{loading || !options ? 'Loading…' : ''}</p>;
+    if (error || optionsError) return <ErrorState title="This product could not be loaded" message={(error || optionsError).message} />;
+    if (!options || (!isNew && !product)) return <p className="muted" role="status">{loading || !options ? 'Loading…' : ''}</p>;
 
     const reload = () => setVersion((v) => v + 1);
 
     return (
         <section>
-            <p><Link to="/admin/products">← Products</Link></p>
+            <p className="back-link"><Link to="/admin/products" className="link-back"><Icon name="arrow" size={16} className="icon-flip" /> Products</Link></p>
             <div className="order-head">
                 <h1>{isNew ? 'New product' : product.name}</h1>
-                {!isNew && <span className={`badge ${product.is_active ? 'badge-order-delivered' : 'badge-order-cancelled'}`}>{product.is_active ? 'Active' : 'Inactive'}</span>}
+                {!isNew && <Badge tone={product.is_active ? 'success' : 'neutral'}>{product.is_active ? 'Active' : 'Inactive'}</Badge>}
             </div>
             {location.state?.notice && <Alert type="success">{location.state.notice}</Alert>}
             {!isNew && <Activation product={product} onDone={reload} />}
@@ -62,7 +66,7 @@ function Activation({ product, onDone }) {
             {product.is_active
                 ? <p>This product is visible in the shop.</p>
                 : <p>This product is hidden from the shop.{product.activation_problems.length > 0 && <> To activate it: {product.activation_problems.join(' ')}</>}</p>}
-            <button type="button" className={`button button-small ${target ? '' : 'button-outline'}`} onClick={send} disabled={toggle.busy}>
+            <button type="button" className={`button button-small ${target ? '' : 'button-secondary'}`} onClick={send} disabled={toggle.busy}>
                 {toggle.busy ? 'Saving…' : target ? 'Activate' : 'Deactivate'}
             </button>
             {toggle.success && <Alert type="success">{toggle.success}</Alert>}
@@ -102,7 +106,7 @@ function ProductForm({ product, options, onSaved }) {
     }
 
     return (
-        <form className="form admin-form" onSubmit={submit} noValidate>
+        <form className="form admin-form panel" onSubmit={submit} noValidate>
             <h2>Details</h2>
             <div className="form-row">
                 <Field id="p-name" label="Name" error={err.name}><input value={form.name} onChange={set('name')} maxLength={150} required /></Field>
@@ -158,6 +162,7 @@ function Variants({ product, options, onChange }) {
     const [open, setOpen] = useState(null); // variante dont le formulaire de stock est ouvert
     const toggle = useAction();
     const [notice, setNotice] = useState(null);
+    const { rows, header } = useSort(product.variants, { sku: (v) => v.sku, size: (v) => v.size, color: (v) => v.color, stock: (v) => v.stock_qty, status: (v) => v.is_active });
 
     async function setActive(variant, active) {
         const done = await toggle.run(() => api(`/admin/variants/${variant.id}`, { method: 'PATCH', body: { is_active: active } }));
@@ -175,21 +180,22 @@ function Variants({ product, options, onChange }) {
             {notice && <Alert type={notice.type}>{notice.text}</Alert>}
             {toggle.error && <Alert type="error">{toggle.error}</Alert>}
             {product.variants.length === 0 ? <p className="muted">No variant yet: add one below.</p> : (
+                <div className="table-wrap">
                 <table className="data-table">
                     <thead>
-                        <tr><th scope="col">SKU</th><th scope="col">Size</th><th scope="col">Colour</th><th scope="col" className="num">Stock</th><th scope="col">Status</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
+                        <tr>{header('sku', 'SKU')}{header('size', 'Size')}{header('color', 'Colour')}{header('stock', 'Stock', { num: true })}{header('status', 'Status')}<th scope="col"><span className="visually-hidden">Actions</span></th></tr>
                     </thead>
                     <tbody>
-                        {product.variants.map((v) => (
+                        {rows.map((v) => (
                             <Fragment key={v.id}>
                                 <tr>
                                     <td>{v.sku}</td>
                                     <td>{v.size}</td>
                                     <td>{v.color}</td>
                                     <td className={`num ${v.stock_qty <= 5 ? 'text-ko' : ''}`}>{v.stock_qty}</td>
-                                    <td>{v.is_active ? 'Active' : <span className="muted">Inactive</span>}</td>
+                                    <td><Badge tone={v.is_active ? 'success' : 'neutral'}>{v.is_active ? 'Active' : 'Inactive'}</Badge></td>
                                     <td className="actions">
-                                        <button type="button" className="button button-small button-outline" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>Adjust stock</button>{' '}
+                                        <button type="button" className="button button-small button-secondary" aria-expanded={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}>Adjust stock</button>{' '}
                                         <button type="button" className="link-button" onClick={() => setActive(v, !v.is_active)} disabled={toggle.busy}>{v.is_active ? 'Deactivate' : 'Activate'}</button>
                                     </td>
                                 </tr>
@@ -202,6 +208,7 @@ function Variants({ product, options, onChange }) {
                         ))}
                     </tbody>
                 </table>
+                </div>
             )}
             <AddVariant productId={product.id} onDone={(text) => { setNotice({ type: 'success', text }); onChange(); }} />
         </div>

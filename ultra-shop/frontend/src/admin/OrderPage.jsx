@@ -8,6 +8,8 @@ import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import { formatDateTime, METHOD_LABELS, REASON_LABELS } from '../utils/format.js';
+import Icon from '../components/ui/Icon.jsx';
+import { ErrorState } from '../components/ui/States.jsx';
 import { useAction } from './useAction.js';
 
 const ACTION_LABELS = { mark_paid: 'Mark as paid', ship: 'Ship', deliver: 'Mark as delivered', cancel: 'Cancel order' };
@@ -26,8 +28,8 @@ export default function OrderPage() {
     usePageTitle(order ? `Admin ${order.number}` : 'Admin order');
 
     if (!valid || error?.status === 404) return <NotFoundPage />;
-    if (error) return <Alert type="error">{error.message}</Alert>;
-    if (!order) return <p className="muted">{loading ? 'Loading order…' : ''}</p>;
+    if (error) return <ErrorState title="This order could not be loaded" message={error.message} />;
+    if (!order) return <p className="muted" role="status">{loading ? 'Loading order…' : ''}</p>;
 
     const done = (message) => {
         setNotice(message);
@@ -36,7 +38,7 @@ export default function OrderPage() {
 
     return (
         <section className="order-detail">
-            <p><Link to="/admin/orders">← Orders</Link></p>
+            <p className="back-link"><Link to="/admin/orders" className="link-back"><Icon name="arrow" size={16} className="icon-flip" /> Orders</Link></p>
             <div className="order-head">
                 <div>
                     <h1>Order {order.number}</h1>
@@ -48,20 +50,20 @@ export default function OrderPage() {
             <Actions order={order} onDone={done} />
 
             <div className="order-columns">
-                <div className="panel">
-                    <h2>Payment</h2>
+                <div className="card">
+                    <h2 className="card-title">Payment</h2>
                     <p>{METHOD_LABELS[order.payment?.method] ?? '—'} · <StatusBadge kind="payment" status={order.payment?.status} /></p>
                     {order.payment?.paid_at && <p className="muted">Paid on {formatDateTime(order.payment.paid_at)}</p>}
                     {order.payment?.status === 'refunded' && order.payment.method === 'paypal' && (
                         <p className="hint">Recorded as refunded here only: send the refund from the PayPal dashboard.</p>
                     )}
                 </div>
-                <div className="panel">
-                    <h2>Delivery address</h2>
+                <div className="card">
+                    <h2 className="card-title">Delivery address</h2>
                     <p>{order.address.line}<br />{order.address.postal_code} {order.address.city}<br />{order.address.country}</p>
                 </div>
-                <div className="panel">
-                    <h2>Shipment</h2>
+                <div className="card">
+                    <h2 className="card-title">Shipment</h2>
                     {order.shipment ? (
                         <dl className="details">
                             <dt>Carrier</dt><dd>{order.shipment.carrier}</dd>
@@ -72,8 +74,8 @@ export default function OrderPage() {
                         </dl>
                     ) : <p className="muted">Not shipped yet.</p>}
                 </div>
-                <div className="panel">
-                    <h2>Analytics</h2>
+                <div className="card">
+                    <h2 className="card-title">Analytics</h2>
                     <dl className="details">
                         <dt>Currency</dt><dd>{order.currency} (1 = {order.fx_rate_to_eur} EUR)</dd>
                         <dt>Device</dt><dd>{order.device}</dd>
@@ -83,7 +85,8 @@ export default function OrderPage() {
                 </div>
             </div>
 
-            <h2>Items</h2>
+            <div className="section-head"><h2>Items</h2></div>
+            <div className="table-wrap">
             <table className="data-table">
                 <thead>
                     <tr><th scope="col">Product</th><th scope="col">Size</th><th scope="col">Colour</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Unit price</th><th scope="col" className="num">Discount</th><th scope="col" className="num">Line total</th></tr>
@@ -101,6 +104,7 @@ export default function OrderPage() {
                     ))}
                 </tbody>
             </table>
+            </div>
             <dl className="summary order-totals">
                 <dt>Subtotal</dt><dd>{order.subtotal.formatted}</dd>
                 {order.discount.amount > 0 && (<><dt>Discount{order.coupon ? ` (${order.coupon})` : ''}</dt><dd>−{order.discount.formatted}</dd></>)}
@@ -110,7 +114,7 @@ export default function OrderPage() {
 
             {order.returns.length > 0 && (
                 <>
-                    <h2>Returns</h2>
+                    <div className="section-head"><h2>Returns</h2></div>
                     <ul className="plain-list">
                         {order.returns.map((r) => (
                             <li key={r.id}>{r.quantity} × {r.product.name} ({r.product.color}, {r.product.size}) · {REASON_LABELS[r.reason] ?? r.reason} · {r.refund.formatted} · <StatusBadge kind="return" status={r.status} /></li>
@@ -155,7 +159,7 @@ function Actions({ order, onDone }) {
                 <p className="button-row">
                     {actions.map((a) => (
                         <button key={a} type="button" disabled={send.busy}
-                            className={`button button-small ${a === 'cancel' ? 'button-outline' : ''}`}
+                            className={`button button-small ${a === 'cancel' ? 'button-secondary' : 'button-dark'}`}
                             onClick={() => (a === 'ship' || a === 'cancel' ? setMode(a) : run(a))}>
                             {send.busy ? 'Saving…' : ACTION_LABELS[a]}
                         </button>

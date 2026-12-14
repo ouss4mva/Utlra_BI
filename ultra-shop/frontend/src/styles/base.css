@@ -108,7 +108,7 @@ strong { font-weight: var(--weight-semibold); }
 .details dd { margin: 0; }
 
 /* Tableaux de données (compte et admin) */
-.table-wrap { width: 100%; overflow-x: auto; border-top: var(--border-hairline); }
+.table-wrap { position: relative; width: 100%; overflow-x: auto; border-top: var(--border-hairline); } /* relative : contient les libellés masqués (absolus) */
 .data-table { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .data-table th, .data-table td { text-align: left; padding: var(--space-3) var(--space-3); border-bottom: var(--border-hairline); vertical-align: middle; }
 .data-table th:first-child, .data-table td:first-child { padding-left: 0; }

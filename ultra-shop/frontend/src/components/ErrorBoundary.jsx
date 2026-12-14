@@ -33,9 +33,9 @@ export default class ErrorBoundary extends Component {
                 <p className="error-code">Oops</p>
                 <h1>Something went wrong</h1>
                 <p className="muted">This page could not be displayed. Please reload it or try again in a few minutes.</p>
-                <p>
-                    <button type="button" className="button" onClick={() => window.location.reload()}>Reload the page</button>{' '}
-                    <Link className="button button-outline" to="/">Back to home</Link>
+                <p className="error-actions">
+                    <button type="button" className="button" onClick={() => window.location.reload()}>Reload the page</button>
+                    <Link className="button button-link" to="/">Back to home</Link>
                 </p>
             </section>
         );

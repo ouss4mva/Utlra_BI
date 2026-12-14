@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, Route, Routes } from 'react-router';
+import '../styles/admin.css';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import CollectionsPage from './CollectionsPage.jsx';
 import CouponsPage from './CouponsPage.jsx';
@@ -41,19 +43,25 @@ export default function AdminApp() {
     );
 }
 
-/** Menu latéral et page courante. */
+/** Menu latéral et page courante. body.is-admin : mise en page plus dense (voir admin.css). */
 function AdminLayout() {
+    useEffect(() => {
+        document.body.classList.add('is-admin');
+        return () => document.body.classList.remove('is-admin');
+    }, []);
     return (
         <div className="account-layout admin-layout">
-            <nav className="account-nav" aria-label="Administration">
+            <aside className="account-aside">
                 <p className="eyebrow">Administration</p>
-                <ul>
-                    {LINKS.map(([to, label, end]) => (
-                        <li key={to}><NavLink to={to} end={end}>{label}</NavLink></li>
-                    ))}
-                </ul>
-            </nav>
-            <div className="account-main"><Outlet /></div>
+                <nav className="account-nav admin-nav" aria-label="Administration">
+                    <ul>
+                        {LINKS.map(([to, label, end]) => (
+                            <li key={to}><NavLink to={to} end={end}>{label}</NavLink></li>
+                        ))}
+                    </ul>
+                </nav>
+            </aside>
+            <div className="account-main admin-main"><Outlet /></div>
         </div>
     );
 }

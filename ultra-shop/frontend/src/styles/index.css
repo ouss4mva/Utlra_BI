@@ -1,5 +1,4 @@
 /* Ultra : feuilles de style de la boutique, dans l'ordre (l'espace admin ajoute admin.css dans son propre fichier). */
-@import './app.css';         /* ancienne feuille, retirée écran par écran pendant la refonte */
 @import './fonts.css';
 @import './tokens.css';
 @import './base.css';

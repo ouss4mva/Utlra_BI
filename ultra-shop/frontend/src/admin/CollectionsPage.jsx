@@ -4,7 +4,9 @@ import Alert from '../components/Alert.jsx';
 import Field from '../components/Field.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
+import { Badge } from '../components/ui/Badge.jsx';
 import { useAction } from './useAction.js';
+import { useSort } from './useSort.jsx';
 
 const SEASONS = { SS: 'Spring-Summer', AW: 'Autumn-Winter' };
 
@@ -18,6 +20,7 @@ export default function CollectionsPage() {
     const [editing, setEditing] = useState(null);
     const [notice, setNotice] = useState(null);
     const { data: collections, error, loading } = useApi(`/admin/collections?v=${version}`, { keepPrevious: true });
+    const { rows, header } = useSort(collections, { code: (c) => [c.season_year, c.code], name: (c) => c.name, launch: (c) => c.launch_date, products: (c) => c.product_count });
 
     const saved = (text) => {
         setEditing(null);
@@ -35,24 +38,26 @@ export default function CollectionsPage() {
             {notice && <Alert type={notice.type}>{notice.text}</Alert>}
             {editing !== null && <CollectionForm key={editing === 'new' ? 'new' : editing.id} collection={editing === 'new' ? null : editing} onSaved={saved} onCancel={() => setEditing(null)} />}
             {error && <Alert type="error">{error.message}</Alert>}
-            {loading && !collections && <p className="muted">Loading collections…</p>}
+            {loading && !collections && <p className="muted" role="status">Loading collections…</p>}
             {collections && (
+                <div className="table-wrap">
                 <table className="data-table">
                     <thead>
-                        <tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Launch date</th><th scope="col" className="num">Products</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
+                        <tr>{header('code', 'Code')}{header('name', 'Name')}{header('launch', 'Launch date')}{header('products', 'Products', { num: true })}<th scope="col"><span className="visually-hidden">Actions</span></th></tr>
                     </thead>
                     <tbody>
-                        {collections.map((c) => (
+                        {rows.map((c) => (
                             <tr key={c.id}>
-                                <td><strong>{c.code}</strong>{c.is_current && <> <span className="badge badge-order-delivered">Homepage</span></>}</td>
+                                <td><strong>{c.code}</strong>{c.is_current && <> <Badge tone="accent">Homepage</Badge></>}</td>
                                 <td>{c.name}</td>
                                 <td>{c.launch_date}</td>
                                 <td className="num">{c.product_count}</td>
-                                <td className="actions"><button type="button" className="button button-small button-outline" onClick={() => { setNotice(null); setEditing(c); }}>Edit</button></td>
+                                <td className="actions"><button type="button" className="button button-small button-secondary" onClick={() => { setNotice(null); setEditing(c); }}>Edit</button></td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
+                </div>
             )}
         </section>
     );
@@ -94,8 +99,10 @@ function CollectionForm({ collection, onSaved, onCancel }) {
             </div>
             <Field id="col-description" label="Description" hint="(optional)" error={err.description}><textarea rows={2} value={form.description} onChange={set('description')} maxLength={5000} /></Field>
             {save.error && <Alert type="error">{save.error}</Alert>}
-            <button type="submit" className="button button-small" disabled={save.busy}>{save.busy ? 'Saving…' : collection ? 'Save collection' : 'Create collection'}</button>{' '}
-            <button type="button" className="link-button" onClick={onCancel} disabled={save.busy}>Cancel</button>
+            <div className="form-actions">
+                <button type="submit" className="button button-small" disabled={save.busy}>{save.busy ? 'Saving…' : collection ? 'Save collection' : 'Create collection'}</button>
+                <button type="button" className="link-button" onClick={onCancel} disabled={save.busy}>Cancel</button>
+            </div>
         </form>
     );
 }

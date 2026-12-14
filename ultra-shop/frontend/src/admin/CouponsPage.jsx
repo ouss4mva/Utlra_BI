@@ -5,6 +5,7 @@ import Field from '../components/Field.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useAction } from './useAction.js';
+import { useSort } from './useSort.jsx';
 
 const STATE_LABELS = { valid: 'Valid today', inactive: 'Inactive', not_started: 'Not started', expired: 'Expired', exhausted: 'Used up' };
 
@@ -19,6 +20,10 @@ export default function CouponsPage() {
     const [notice, setNotice] = useState(null);
     const { data: coupons, error, loading } = useApi(`/admin/coupons?v=${version}`, { keepPrevious: true });
     const toggle = useAction();
+    const { rows, header } = useSort(coupons, {
+        code: (c) => c.code, discount: (c) => Number(c.discount_percent), dates: (c) => c.start_date ?? c.end_date,
+        used: (c) => c.times_used, utm: (c) => c.utm_campaign, state: (c) => STATE_LABELS[c.state] ?? c.state,
+    });
 
     const saved = (text) => {
         setEditing(null);
@@ -41,29 +46,31 @@ export default function CouponsPage() {
             {toggle.error && <Alert type="error">{toggle.error}</Alert>}
             {editing !== null && <CouponForm key={editing === 'new' ? 'new' : editing.id} coupon={editing === 'new' ? null : editing} onSaved={saved} onCancel={() => setEditing(null)} />}
             {error && <Alert type="error">{error.message}</Alert>}
-            {loading && !coupons && <p className="muted">Loading coupons…</p>}
+            {loading && !coupons && <p className="muted" role="status">Loading coupons…</p>}
             {coupons && (
+                <div className="table-wrap">
                 <table className="data-table">
                     <thead>
-                        <tr><th scope="col">Code</th><th scope="col" className="num">Discount</th><th scope="col">Dates</th><th scope="col" className="num">Used</th><th scope="col">UTM campaign</th><th scope="col">State</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
+                        <tr>{header('code', 'Code')}{header('discount', 'Discount', { num: true })}{header('dates', 'Dates')}{header('used', 'Used', { num: true })}{header('utm', 'UTM campaign')}{header('state', 'State')}<th scope="col"><span className="visually-hidden">Actions</span></th></tr>
                     </thead>
                     <tbody>
-                        {coupons.map((c) => (
+                        {rows.map((c) => (
                             <tr key={c.id}>
                                 <td><strong>{c.code}</strong></td>
                                 <td className="num">{c.discount_percent} %</td>
                                 <td>{c.start_date ?? '…'} → {c.end_date ?? '…'}</td>
                                 <td className="num">{c.times_used}{c.max_uses !== null && ` / ${c.max_uses}`}</td>
                                 <td>{c.utm_campaign ?? <span className="muted">none</span>}</td>
-                                <td>{STATE_LABELS[c.state] ?? c.state}</td>
+                                <td><span className={`badge badge-${c.state === 'valid' ? 'success' : c.state === 'inactive' ? 'neutral' : 'warning'}`}>{STATE_LABELS[c.state] ?? c.state}</span></td>
                                 <td className="actions">
-                                    <button type="button" className="button button-small button-outline" onClick={() => { setNotice(null); setEditing(c); }}>Edit</button>{' '}
+                                    <button type="button" className="button button-small button-secondary" onClick={() => { setNotice(null); setEditing(c); }}>Edit</button>{' '}
                                     <button type="button" className="link-button" onClick={() => setActive(c)} disabled={toggle.busy}>{c.is_active ? 'Deactivate' : 'Activate'}</button>
                                 </td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
+                </div>
             )}
         </section>
     );
@@ -110,8 +117,10 @@ function CouponForm({ coupon, onSaved, onCancel }) {
                 <Field id="c-max" label="Max uses" hint="(empty = no limit)" error={err.max_uses}><input inputMode="numeric" value={form.max_uses} onChange={set('max_uses')} /></Field>
             </div>
             {save.error && <Alert type="error">{save.error}</Alert>}
-            <button type="submit" className="button button-small" disabled={save.busy}>{save.busy ? 'Saving…' : coupon ? 'Save coupon' : 'Create coupon'}</button>{' '}
-            <button type="button" className="link-button" onClick={onCancel} disabled={save.busy}>Cancel</button>
+            <div className="form-actions">
+                <button type="submit" className="button button-small" disabled={save.busy}>{save.busy ? 'Saving…' : coupon ? 'Save coupon' : 'Create coupon'}</button>
+                <button type="button" className="link-button" onClick={onCancel} disabled={save.busy}>Cancel</button>
+            </div>
         </form>
     );
 }

@@ -541,3 +541,10 @@ a.product-rating { text-decoration: underline; text-underline-offset: 0.25em; te
 .account-form { max-width: 44rem; }
 .account-form-narrow { max-width: 28rem; }
 .account-form .form-actions { margin-top: var(--space-4); }
+
+/* ========== Pages d'erreur (404, erreur d'affichage) ========== */
+.error-page { max-width: 40rem; padding: var(--space-12) 0 var(--space-8); }
+.error-code { margin: 0; font-family: var(--font-display); font-size: clamp(5rem, 3rem + 12vw, 11rem); line-height: 0.9; letter-spacing: -0.02em; }
+.error-page h1 { margin: var(--space-6) 0 var(--space-3); font-size: var(--text-2xl); }
+.error-page .muted { margin: 0 0 var(--space-8); font-size: var(--text-md); }
+.error-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); margin: 0; }

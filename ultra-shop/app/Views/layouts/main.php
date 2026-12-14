@@ -21,17 +21,19 @@ declare(strict_types=1);
     <link rel="stylesheet" href="<?= e(asset('css/error.css')) ?>">
 </head>
 <body>
+    <a class="visually-hidden" href="#main">Skip to content</a>
     <header class="site-header">
         <div class="container">
-            <a class="logo" href="<?= e(url('/')) ?>" aria-label="<?= e($appName) ?> home">
-                <img src="<?= e(asset('img/logo.svg')) ?>" alt="" width="28" height="28">
-                <span>ULTRA</span>
-            </a>
+            <a class="wordmark" href="<?= e(url('/')) ?>" aria-label="<?= e($appName) ?>, home">ULTRA</a>
         </div>
     </header>
 
-    <main class="container">
+    <main id="main" class="container">
         <?= $content ?>
     </main>
+
+    <footer class="site-footer">
+        <div class="container">Ultra · Clothing without borders</div>
+    </footer>
 </body>
 </html>
