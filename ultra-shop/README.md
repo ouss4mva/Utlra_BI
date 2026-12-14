@@ -9,6 +9,7 @@ C'est un projet universitaire de Business Intelligence : la base transactionnell
 - Architecture et conventions : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Dictionnaire de données (pour l'ETL) : [docs/data_dictionary.md](docs/data_dictionary.md).
 - Démonstration en 10 étapes avec preuves SQL : [docs/DEMO_SCENARIO.md](docs/DEMO_SCENARIO.md).
+- Système de design (jetons, composants, règles d'usage, captures avant/après) : [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
 
 Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, uniquement pour compiler le frontend.
 
@@ -142,7 +143,7 @@ php scripts/test_concurrent_transition.php  # deux admins expédient la même co
 php scripts/check_integrity.php    # cohérence des commandes, paiements, expéditions, retours, codes promo et avis pour l'ETL ; code 1 s'il y a une violation (les WARN n'en sont pas)
 ```
 
-Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md), [espace client](tests/account_scenario.md), [administration](tests/admin_scenario.md).
+Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md), [espace client](tests/account_scenario.md), [administration](tests/admin_scenario.md), [interface](tests/design_scenario.md).
 
 ## Débogage
 
@@ -190,3 +191,6 @@ L'interface ne propose que les actions possibles ; l'API refait tous les contrô
 - **Collections** : ni suppression ni désactivation ; pas de colonne `updated_at`, donc rechargement complet côté ETL (comme `countries`, `cities`, `categories`, `product_prices`).
 - **Statuts d'expédition** `preparing` et `lost` : présents dans le schéma, non utilisés par les écrans.
 - `admin_id` 0 dans le journal d'audit = action d'un script en ligne de commande.
+- **Visuels produits** : les produits n'ont pas de photo. L'interface affiche un visuel de remplacement teinté par le coloris. Une photo déposée en `public/assets/products/<slug>.jpg` le remplace sans modifier le code.
+- **Tri des tableaux d'administration** : il porte sur la page affichée (20 lignes pour les produits, commandes et retours), pas sur l'ensemble des résultats : l'API d'administration ne propose pas de paramètre de tri. Les coupons et collections, listés en entier, sont triés en totalité.
+- **Polices des pages d'erreur PHP** : copiées dans `public/assets/fonts/`, car ces pages n'utilisent pas Vite. Pour changer de police, il faut aussi les remplacer là (voir `docs/DESIGN_SYSTEM.md`, § 8).

@@ -311,14 +311,14 @@ Les UTM sont lus dans l'URL de la page d'arrivée, quand PHP sert la coquille. U
 | `package.json`, `vite.config.js` | Dépendances (React, React Router, Vite) et compilation vers `../public/build` avec manifest. |
 | `src/main.jsx` | Point d'entrée : `BrowserRouter` (basename = dossier de base), `AuthProvider`, styles. |
 | `src/App.jsx` | Table des routes React, gardes `RequireAuth` / `RequireGuest`. |
-| `src/boot.js` | Lit les données injectées par PHP (`<script id="ultra-boot">`) : `appName`, `basePath`, `csrfToken`, `user`. |
+| `src/boot.js` | Lit les données injectées par PHP (`<script id="ultra-boot">`) : `appName`, `basePath`, `csrfToken`, `user`, `currency`, `currencies`, `cartCount`, `freeShippingFrom` (seuil de livraison offerte par devise, objets Money, lecture seule). |
 | `src/api/client.js` | `api(path, {method, body})` : enveloppe JSON, jeton CSRF, `ApiError` (status, message, fields), nouvel essai sur 419. |
 | `src/auth/AuthContext.jsx` | `useAuth()` : `user`, `isAdmin`, `login`, `register`, `logout`, `refresh`. |
-| `src/hooks/` | `useApi(path)` (lecture GET avec annulation), `usePageTitle(title)`. |
-| `src/components/` | `Layout`, `Header`, `Footer`, `Field` (libellé + erreur accessibles), `Alert`, `guards.jsx`. |
+| `src/hooks/` | `useApi(path)` (lecture GET avec annulation), `useCached`, `useDialog` (focus piégé, Échap, retour du focus pour `Modal` et `Drawer`), `usePageTitle(title)`. |
+| `src/components/` | `Layout`, `Header`, `Footer`, `CartDrawer`, `AuthLayout`, `ProductCard`, `ProductImage` (visuel 4:5 de remplacement), `Field` (libellé + erreur accessibles), `Alert`, `Pagination`, `guards.jsx` ; `components/ui/` : composants du système de design (voir `docs/DESIGN_SYSTEM.md`). |
 | `src/pages/` | Une page par route : `HomePage`, `ShopPage`, `ProductPage`, `CartPage`, `CheckoutPage`, `LoginPage`, `RegisterPage`, `NotFoundPage`… ; `pages/account/` : espace client (`AccountLayout` et ses pages, voir § 13). |
 | `src/admin/` | Espace admin, chargé à part (`React.lazy`, fichier `AdminApp-*.js`) : `AdminApp` (barre latérale et routes), `useAction` (envoi protégé contre le double clic), une page par écran (voir § 14). |
-| `src/styles/app.css` | Feuille de style unique. |
+| `src/styles/` | `index.css` importe dans l'ordre `fonts`, `tokens` (seul fichier de jetons), `base`, `components`, `layout`, `pages` ; `admin.css` est importé par `AdminApp` (fichier à part). Voir `docs/DESIGN_SYSTEM.md`. |
 
 **Chargement d'une page**
 
@@ -376,7 +376,7 @@ Product · ProductVariant · Price · Category · Collection · Review   (seul e
 | Appel | Requêtes | Détail |
 |---|---|---|
 | `GET /api/v1/products` | 3 (2 si aucun résultat) | devises, `COUNT(*)`, page de produits (prix et `in_stock` dans la même requête) |
-| `GET /api/v1/products/{slug}` | 6 | devises, produit + prix, variantes, note moyenne, 5 derniers avis, 4 produits liés |
+| `GET /api/v1/products/{slug}` | 6 | devises, produit + prix, variantes, note moyenne et répartition des notes (`rating.distribution`, de 5 à 1), 5 derniers avis, 4 produits liés |
 | `GET /api/v1/catalog/home` | 3 | devises, collection courante, 8 produits |
 | `GET /api/v1/catalog/filters` | 3 | catégories, collections, tailles et coloris |
 

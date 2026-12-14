@@ -4,6 +4,13 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 
 let openCount = 0;
 
+// Dernier élément ayant reçu le focus : un bouton désactivé pendant un chargement (ex. « Add to cart »)
+// perd le focus au profit de <body> ; c'est alors lui qui ouvre la fenêtre et qui doit le récupérer.
+let lastFocused = null;
+if (typeof document !== 'undefined') {
+    document.addEventListener('focusin', (event) => { lastFocused = event.target; }, true);
+}
+
 /**
  * Comportement commun des fenêtres (Modal, Drawer) quand open = true :
  *  - le focus va dans la fenêtre et y reste (Tab / Maj+Tab bouclent) ;
@@ -20,7 +27,7 @@ export function useDialog(ref, open, onClose) {
             return undefined;
         }
         const container = ref.current;
-        const opener = document.activeElement;
+        const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : lastFocused;
         const focusables = () => [...container.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
 
         // Premier champ marqué data-autofocus, sinon la fenêtre elle-même

@@ -44,7 +44,6 @@ export default function Header() {
     const families = filters?.categories ?? [];
     const collections = filters?.collections ?? [];
     const current = latestCollection(collections);
-    const cartLabel = `Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`;
 
     return (
         <header className="site-header">
@@ -83,10 +82,12 @@ export default function Header() {
                             <Icon name="user" /><span className="header-link-text">Sign in</span>
                         </NavLink>
                     )}
-                    <button type="button" className="header-link header-cart" onClick={openCart} aria-label={cartLabel} aria-haspopup="dialog">
+                    {/* Nom accessible = texte visible (« Cart » + pastille) complété d'un texte masqué : « Cart 2 items » */}
+                    <button type="button" className="header-link header-cart" onClick={openCart} aria-haspopup="dialog">
                         <Icon name="bag" />
-                        <span className="header-link-text">Cart</span>
-                        {cartCount > 0 && <span className="cart-badge" aria-hidden="true">{cartCount}</span>}
+                        <span className="header-link-text">Cart</span>{' '}
+                        {cartCount > 0 && <span className="cart-badge">{cartCount}</span>}
+                        <span className="visually-hidden">{cartCount > 0 ? ` ${cartCount === 1 ? 'item' : 'items'}` : ' (empty)'}</span>
                     </button>
                 </div>
             </div>
