@@ -1,29 +1,5 @@
 /* Ancienne feuille : règles de pages pas encore refaites (supprimée à la fin de la refonte) */
 :root { --ink: #16140f; --paper: #f7f4ee; --muted: #6b655b; --line: #cfc7b9; --soft: #f1ede6; --accent: #3d2bff; --ok: #1e6b45; --ko: #a2261e; --radius: 0; }
-/* Boutique */
-.shop-head { display: flex; align-items: baseline; gap: 1rem; }
-.shop-layout { display: grid; grid-template-columns: 220px 1fr; gap: 2rem; align-items: start; }
-.filters fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; }
-.filters legend { font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; margin-bottom: .4rem; }
-.filters .radio { display: block; font-size: .9rem; padding: .1rem 0; cursor: pointer; }
-.filters .radio-child { padding-left: 1.2rem; }
-.filter-field { display: flex; flex-direction: column; gap: .25rem; font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 1rem; }
-.filter-field select, .filter-price input, .shop-toolbar input, .shop-toolbar select {
-    font: inherit; font-size: .9rem; text-transform: none; letter-spacing: 0; font-weight: 400;
-    padding: .45rem .55rem; border: 1px solid #c9c9c9; border-radius: var(--radius); background: var(--paper);
-}
-.filter-price label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .9rem; margin-bottom: .4rem; }
-.filter-price input { width: 7rem; }
-.filter-actions { display: flex; align-items: center; gap: 1rem; }
-.link-reset { font-size: .9rem; }
-.shop-toolbar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
-.shop-toolbar input[type="search"] { flex: 1; max-width: 22rem; }
-.shop-toolbar .sort { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
-@media (max-width: 760px) {
-    .shop-layout { grid-template-columns: 1fr; }
-    .shop-toolbar { flex-direction: column; align-items: stretch; }
-}
-
 /* Fiche produit */
 .product-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; }
 .product-info h1 { margin: .25rem 0 .5rem; }

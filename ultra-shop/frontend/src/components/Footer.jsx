@@ -59,9 +59,11 @@ export default function Footer() {
                             ))}
                         </ul>
                     )}
-                    <p className="footer-countries">
-                        {(countries ?? []).map((c) => c.name).join(' · ') || 'France · Germany · Spain · United Kingdom · United States'}
-                    </p>
+                    {countries?.length > 0 && (
+                        <ul className="footer-countries country-list" aria-label="Countries we deliver to">
+                            {countries.map((c) => <li key={c.id}>{c.name}</li>)}
+                        </ul>
+                    )}
                     <p className="footer-note">Returns accepted within 30 days of delivery.</p>
                 </section>
             </div>

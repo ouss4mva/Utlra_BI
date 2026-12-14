@@ -72,7 +72,7 @@ export default function Header() {
                         <>
                             {user.role === 'admin' && <NavLink className="header-link header-link-desktop" to="/admin">Admin</NavLink>}
                             <NavLink className="header-link header-account" to="/account">
-                                <Icon name="user" /><span className="header-link-text">Account</span>
+                                <Icon name="user" /><span className="header-link-text"><span className="nav-hello">Hi, {user.first_name}</span><span className="visually-hidden"> (your account)</span></span>
                             </NavLink>
                             <button type="button" className="link-button header-link header-link-desktop header-logout" onClick={handleLogout} disabled={leaving}>
                                 Logout

@@ -28,7 +28,7 @@ export function LoadingRegion({ label = 'Loading…', children }) {
 export function EmptyState({ title, children, action = null, className = '' }) {
     return (
         <div className={`empty-state ${className}`.trim()}>
-            <p className="empty-title">{title}</p>
+            <p className="empty-title"><strong>{title}</strong></p>
             {children && <div className="empty-text">{children}</div>}
             {action && <div className="empty-action">{action}</div>}
         </div>
