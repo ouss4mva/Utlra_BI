@@ -27,6 +27,21 @@ final class ShippingService
         $this->config = $config;
     }
 
+    /**
+     * Seuils de livraison offerte, par devise, en centimes (affichés dans l'en-tête et le pied de page).
+     * @return array<string, int> devise => centimes
+     */
+    public function freeFrom(): array
+    {
+        $out = [];
+        foreach ($this->config['free_from'] as $currency => $cents) {
+            if (is_string($currency) && is_int($cents) && $cents > 0) {
+                $out[strtoupper($currency)] = $cents;
+            }
+        }
+        return $out;
+    }
+
     public function ships(string $iso): bool
     {
         return isset($this->config['rates'][strtoupper($iso)]);

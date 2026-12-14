@@ -34,9 +34,17 @@ export function ShopProvider({ children }) {
         return current;
     }, []);
 
+    // Tiroir du panier (en-tête, ajout depuis la fiche produit)
+    const [cartOpen, setCartOpen] = useState(false);
+    const openCart = useCallback(() => setCartOpen(true), []);
+    const closeCart = useCallback(() => setCartOpen(false), []);
+
     const value = useMemo(
-        () => ({ currency, currencies: boot.currencies, setCurrency, cartCount, setCartCount }),
-        [currency, setCurrency, cartCount],
+        () => ({
+            currency, currencies: boot.currencies, setCurrency, cartCount, setCartCount,
+            cartOpen, openCart, closeCart, freeShippingFrom: boot.freeShippingFrom[currency] ?? null,
+        }),
+        [currency, setCurrency, cartCount, cartOpen, openCart, closeCart],
     );
     return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

@@ -161,6 +161,8 @@ same('Shipping FR remaining from 20.00', 4000, $shipping->quote('fr', 2000)['rem
 check('Shipping unknown country', !$shipping->ships('JP'));
 throws('Shipping quote unknown country', InvalidArgumentException::class, static fn () => $shipping->quote('JP', 100));
 throws('Shipping without config', RuntimeException::class, static fn () => new ShippingService(['rates' => []]));
+same('Shipping: free-delivery thresholds by currency', ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000], $shipping->freeFrom());
+same('Shipping: invalid thresholds ignored', ['EUR' => 100], (new ShippingService(['rates' => [], 'free_from' => ['eur' => 100, 'GBP' => 0, 'USD' => '7000']]))->freeFrom());
 
 // ---------------------------------------------------------------- Quantités du panier
 same('Quantity "3"', 3, CartService::parseQuantity('3', 1));
