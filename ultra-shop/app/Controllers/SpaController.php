@@ -21,6 +21,10 @@ use Throwable;
  */
 final class SpaController extends Controller
 {
+    /** Pages connues de React : toute autre URL reçoit la même coquille avec le statut 404 (React affiche « Page not found »). */
+    private const PAGES = '#^(|shop|cart|login|register|checkout|products/[a-z0-9-]{1,180}|orders/\d{1,9}/confirmation'
+        . '|account(/(profile|password|orders|orders/\d{1,9}|returns))?)$#';
+
     /** GET /{path} */
     public function show(string $path = ''): Response
     {
@@ -28,7 +32,23 @@ final class SpaController extends Controller
         if (preg_match('#\.[A-Za-z0-9]{1,8}$#', $path)) {
             $this->notFound();
         }
+        return $this->shell(preg_match(self::PAGES, trim($path, '/')) === 1 ? 200 : 404);
+    }
 
+    /**
+     * GET /admin et /admin/... : visiteur -> connexion (puis retour ici) ; client non admin -> 404, exactement
+     * comme une URL inconnue (l'espace admin n'est pas révélé) ; admin -> coquille, React charge l'espace admin.
+     */
+    public function admin(string $rest = ''): Response
+    {
+        if (!Auth::check()) {
+            return $this->redirect('/login?next=' . rawurlencode('/admin' . $rest));
+        }
+        return $this->shell(Auth::isAdmin() ? 200 : 404);
+    }
+
+    private function shell(int $status): Response
+    {
         $user = null;
         $currency = ['current' => CurrencyContext::DEFAULT, 'available' => []];
         try {
@@ -52,6 +72,6 @@ final class SpaController extends Controller
                 'currencies' => $currency['available'],
                 'cartCount' => CartService::count(), // session seule, sans SQL
             ],
-        ], 200, null)->withHeader('Cache-Control', 'no-store');
+        ], $status, null)->withHeader('Cache-Control', 'no-store');
     }
 }

@@ -40,6 +40,7 @@ export default function Header() {
                     {user ? (
                         <>
                             <li className="nav-hello">Hi, {user.first_name}</li>
+                            {user.role === 'admin' && <li><NavLink className="nav-link" to="/admin">Admin</NavLink></li>}
                             <li><NavLink className="nav-link" to="/account">Account</NavLink></li>
                             <li>
                                 <button type="button" className="link-button" onClick={handleLogout} disabled={leaving}>

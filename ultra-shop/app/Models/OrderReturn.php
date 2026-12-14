@@ -124,6 +124,119 @@ final class OrderReturn extends Model
         );
     }
 
+    /**
+     * Verrouille la ligne du retour seule (SELECT ... FOR UPDATE, dans une transaction), puis lit sa variante
+     * sans verrou (donnée qui ne change jamais). Ne verrouille ni la ligne de commande ni la commande :
+     * la demande de retour du client prend ces verrous dans l'autre sens.
+     * @return array{id:int, status:string, reason:string, quantity:int, order_item_id:int, variant_id:int, order_id:int}|null
+     */
+    public function lockById(int $returnId): ?array
+    {
+        $r = $this->fetchOne(
+            'SELECT return_id, status, reason, quantity, order_item_id FROM returns WHERE return_id = :id FOR UPDATE',
+            ['id' => $returnId]
+        );
+        if ($r === null) {
+            return null;
+        }
+        $item = $this->fetchOne(
+            'SELECT variant_id, order_id FROM order_items WHERE order_item_id = :id',
+            ['id' => (int) $r['order_item_id']]
+        );
+        return [
+            'id' => (int) $r['return_id'],
+            'status' => (string) $r['status'],
+            'reason' => (string) $r['reason'],
+            'quantity' => (int) $r['quantity'],
+            'order_item_id' => (int) $r['order_item_id'],
+            'variant_id' => (int) $item['variant_id'],
+            'order_id' => (int) $item['order_id'],
+        ];
+    }
+
+    /**
+     * Changement de statut seulement depuis $from (UPDATE conditionnel). refund_amount n'est jamais touché ;
+     * refunded_at = maintenant au passage à 'refunded'. true si la ligne a changé.
+     */
+    public function updateStatusIfCurrent(int $returnId, string $from, string $to, ?string $refundedAt = null): bool
+    {
+        $sql = $refundedAt !== null
+            ? 'UPDATE returns SET status = :to, refunded_at = :refunded_at WHERE return_id = :id AND status = :from'
+            : 'UPDATE returns SET status = :to WHERE return_id = :id AND status = :from';
+        $params = ['to' => $to, 'id' => $returnId, 'from' => $from];
+        if ($refundedAt !== null) {
+            $params['refunded_at'] = $refundedAt;
+        }
+        return $this->execute($sql, $params) === 1;
+    }
+
+    /** Un retour avec la commande et le client (réponse de l'admin après une transition). */
+    public function findForAdmin(int $returnId): ?array
+    {
+        $r = $this->fetchOne(self::SELECT_ADMIN . ' WHERE r.return_id = :id', ['id' => $returnId]);
+        return $r === null ? null : self::mapAdmin($r);
+    }
+
+    /**
+     * Liste admin, les plus anciennes demandes d'abord parmi les retours à traiter. Deux requêtes (total + page).
+     * @param array{status?:?string, reason?:?string, order_id?:?int, email?:?string} $f
+     * @return array{items:list<array<string, mixed>>, total:int}
+     */
+    public function adminList(array $f, int $page, int $perPage): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+        foreach (['status' => 'r.status', 'reason' => 'r.reason', 'order_id' => 'o.order_id'] as $key => $column) {
+            if (($f[$key] ?? null) !== null) {
+                $where[] = "{$column} = :{$key}";
+                $params[$key] = $f[$key];
+            }
+        }
+        if (($f['email'] ?? null) !== null) {
+            $where[] = "cu.email LIKE :email ESCAPE '!'";
+            $params['email'] = self::likeContains($f['email']);
+        }
+        $sql = implode(' AND ', $where);
+        $total = (int) $this->fetchValue(
+            "SELECT COUNT(*) FROM returns r
+               JOIN order_items oi ON oi.order_item_id = r.order_item_id
+               JOIN orders o ON o.order_id = oi.order_id
+               JOIN customers cu ON cu.customer_id = o.customer_id
+              WHERE {$sql}",
+            $params
+        );
+        $rows = $this->fetchAll(
+            self::SELECT_ADMIN . " WHERE {$sql}
+              ORDER BY FIELD(r.status, 'requested', 'approved', 'received', 'refunded', 'rejected'), r.requested_at, r.return_id
+              LIMIT :limit OFFSET :offset",
+            $params + ['limit' => $perPage, 'offset' => ($page - 1) * $perPage]
+        );
+        return ['items' => array_map([self::class, 'mapAdmin'], $rows), 'total' => $total];
+    }
+
+    private const SELECT_ADMIN = '
+        SELECT r.return_id, r.order_item_id, r.quantity, r.reason, r.status, r.refund_amount, r.requested_at,
+               r.refunded_at, oi.order_id, oi.variant_id, o.currency_code, o.status AS order_status,
+               v.sku, v.size, v.color, p.product_id, p.name, p.slug,
+               cu.customer_id, cu.first_name, cu.last_name, cu.email
+          FROM returns r
+          JOIN order_items oi ON oi.order_item_id = r.order_item_id
+          JOIN orders o ON o.order_id = oi.order_id
+          JOIN customers cu ON cu.customer_id = o.customer_id
+          JOIN product_variants v ON v.variant_id = oi.variant_id
+          JOIN products p ON p.product_id = v.product_id';
+
+    /** @return array<string, mixed> */
+    private static function mapAdmin(array $r): array
+    {
+        return self::map($r) + [
+            'variant_id' => (int) $r['variant_id'],
+            'sku' => (string) $r['sku'],
+            'order_status' => (string) $r['order_status'],
+            'customer' => ['id' => (int) $r['customer_id'], 'name' => $r['first_name'] . ' ' . $r['last_name'], 'email' => (string) $r['email']],
+        ];
+    }
+
     private const SELECT = '
         SELECT r.return_id, r.order_item_id, r.quantity, r.reason, r.status, r.refund_amount, r.requested_at,
                r.refunded_at, oi.order_id, o.currency_code, v.size, v.color, p.product_id, p.name, p.slug

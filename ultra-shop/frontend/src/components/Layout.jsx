@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router';
+import ErrorBoundary from './ErrorBoundary.jsx';
 import Footer from './Footer.jsx';
 import Header from './Header.jsx';
 
@@ -16,7 +17,9 @@ export default function Layout() {
         <>
             <Header />
             <main className="container">
-                <Outlet />
+                <ErrorBoundary resetKey={pathname}>
+                    <Outlet />
+                </ErrorBoundary>
             </main>
             <Footer />
         </>

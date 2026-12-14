@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /*
- * Tests unitaires des règles d'argent du panier, en PHP pur (sans Composer, sans base de données).
+ * Tests unitaires des règles métier pures (argent, panier, retours, machines d'état, validateurs admin),
+ * en PHP pur (sans Composer, sans base de données).
  * Usage : php tests/run.php   -> affiche le nombre de tests réussis ; code de sortie 1 en cas d'échec.
  */
 
@@ -16,15 +17,22 @@ require dirname(__DIR__) . '/app/Core/Autoloader.php';
 App\Core\Autoloader::register(dirname(__DIR__) . '/app');
 
 use App\Core\Money;
+use App\Core\Slug;
 use App\Core\ValidationException;
 use App\Models\Coupon;
+use App\Services\AdminCatalogService;
+use App\Services\AdminOrderService;
 use App\Services\CartService;
 use App\Services\CheckoutService;
+use App\Services\CollectionAdminService;
+use App\Services\CouponAdminService;
 use App\Services\CouponService;
 use App\Services\DeviceDetector;
 use App\Services\DiscountAllocator;
 use App\Services\OrderService;
+use App\Services\OrderStateMachine;
 use App\Services\ReturnService;
+use App\Services\ReturnStateMachine;
 use App\Services\ShippingService;
 
 $passed = 0;
@@ -242,6 +250,204 @@ foreach (['pending', 'paid', 'shipped', 'cancelled'] as $status) {
 check('Not eligible without a delivery date', !ReturnService::lineEligibility('delivered', null, 2, 0, $at('2026-11-20 00:00:00'), 30)['eligible']);
 same('Page "abc" -> 1', 1, ReturnService::page('abc'));
 same('Page "3" -> 3', 3, ReturnService::page('3'));
+
+// ---------------------------------------------------------------- OrderStateMachine (exhaustif)
+$statuses = ['pending', 'paid', 'shipped', 'delivered', 'cancelled'];
+$expected = [ // statut => action => arrivée (absente = refusée)
+    'pending' => ['mark_paid' => 'paid', 'cancel' => 'cancelled'],
+    'paid' => ['ship' => 'shipped', 'cancel' => 'cancelled'],
+    'shipped' => ['deliver' => 'delivered'],
+    'delivered' => [],
+    'cancelled' => [],
+];
+foreach ($statuses as $status) {
+    foreach (OrderStateMachine::ACTIONS as $action) {
+        same("Order {$status} --{$action}--> " . ($expected[$status][$action] ?? 'refused'), $expected[$status][$action] ?? null, OrderStateMachine::target($status, $action));
+    }
+}
+$transfer = ['method' => 'bank_transfer', 'status' => 'pending'];
+$cod = ['method' => 'cash_on_delivery', 'status' => 'pending'];
+check('mark_paid: bank transfer pending', OrderStateMachine::can('pending', $transfer, 'mark_paid'));
+check('mark_paid: cash on delivery pending', OrderStateMachine::can('pending', $cod, 'mark_paid'));
+foreach (['card', 'paypal'] as $method) {
+    check("mark_paid refused for {$method}", !OrderStateMachine::can('pending', ['method' => $method, 'status' => 'pending'], 'mark_paid'));
+    check("cancel allowed for pending {$method}", OrderStateMachine::can('pending', ['method' => $method, 'status' => 'pending'], 'cancel'));
+}
+check('mark_paid refused when payment already paid', !OrderStateMachine::can('pending', ['method' => 'bank_transfer', 'status' => 'paid'], 'mark_paid'));
+check('mark_paid refused without payment', !OrderStateMachine::can('pending', null, 'mark_paid'));
+check('Cancel refused after shipped', !OrderStateMachine::can('shipped', $transfer, 'cancel'));
+check('Cancel refused after delivered', !OrderStateMachine::can('delivered', $transfer, 'cancel'));
+check('Deliver refused without ship (paid)', !OrderStateMachine::can('paid', ['method' => 'card', 'status' => 'paid'], 'deliver'));
+check('Deliver refused from pending', !OrderStateMachine::can('pending', $transfer, 'deliver'));
+check('Ship refused from pending (not paid)', !OrderStateMachine::can('pending', $cod, 'ship'));
+check('Ship refused twice (shipped)', !OrderStateMachine::can('shipped', $transfer, 'ship'));
+check('mark_paid refused twice (paid)', !OrderStateMachine::can('paid', ['method' => 'bank_transfer', 'status' => 'paid'], 'mark_paid'));
+check('Unknown action refused', !OrderStateMachine::can('pending', $transfer, 'refund'));
+same('Allowed actions: pending transfer', ['mark_paid', 'cancel'], OrderStateMachine::allowedActions('pending', $transfer));
+same('Allowed actions: pending card', ['cancel'], OrderStateMachine::allowedActions('pending', ['method' => 'card', 'status' => 'pending']));
+same('Allowed actions: paid', ['ship', 'cancel'], OrderStateMachine::allowedActions('paid', ['method' => 'card', 'status' => 'paid']));
+same('Allowed actions: shipped', ['deliver'], OrderStateMachine::allowedActions('shipped', ['method' => 'card', 'status' => 'paid']));
+same('Allowed actions: delivered', [], OrderStateMachine::allowedActions('delivered', ['method' => 'card', 'status' => 'paid']));
+same('Allowed actions: cancelled', [], OrderStateMachine::allowedActions('cancelled', ['method' => 'card', 'status' => 'failed']));
+same('Cancel: payment pending -> failed', 'failed', OrderStateMachine::paymentAfterCancel('pending'));
+same('Cancel: payment paid -> refunded', 'refunded', OrderStateMachine::paymentAfterCancel('paid'));
+same('Cancel: payment failed unchanged', null, OrderStateMachine::paymentAfterCancel('failed'));
+
+// ---------------------------------------------------------------- ReturnStateMachine (exhaustif)
+$returnStatuses = ['requested', 'approved', 'received', 'refunded', 'rejected'];
+$valid = ['requested>approved', 'requested>rejected', 'approved>received', 'received>refunded'];
+foreach ($returnStatuses as $from) {
+    foreach ($returnStatuses as $to) {
+        $ok = in_array("{$from}>{$to}", $valid, true);
+        same("Return {$from} -> {$to} " . ($ok ? 'allowed' : 'refused'), $ok, ReturnStateMachine::can($from, $to));
+    }
+}
+same('Return next(requested)', ['approved', 'rejected'], ReturnStateMachine::next('requested'));
+same('Return next(unknown)', [], ReturnStateMachine::next('lost'));
+check('Received restocks (size)', ReturnStateMachine::restocks('received', 'size_too_small'));
+check('Received does not restock a defect', !ReturnStateMachine::restocks('received', 'defect'));
+check('Approved does not restock', !ReturnStateMachine::restocks('approved', 'changed_mind'));
+check('Refunded does not restock', !ReturnStateMachine::restocks('refunded', 'changed_mind'));
+
+// ---------------------------------------------------------------- Saisie des montants (admin)
+same('Price "49.90"', 4990, Money::parsePositive('49.90'));
+same('Price "49.9"', 4990, Money::parsePositive('49.9'));
+same('Price "49"', 4900, Money::parsePositive('49'));
+same('Price " 12.50 " (trimmed)', 1250, Money::parsePositive(' 12.50 '));
+same('Price "0.01"', 1, Money::parsePositive('0.01'));
+same('Price with comma "49,90" refused', null, Money::parsePositive('49,90'));
+same('Price with 3 decimals refused', null, Money::parsePositive('49.999'));
+same('Negative price refused', null, Money::parsePositive('-5'));
+same('Negative decimal price refused', null, Money::parsePositive('-0.50'));
+same('Zero refused', null, Money::parsePositive('0'));
+same('Zero with decimals refused', null, Money::parsePositive('0.00'));
+same('Empty refused', null, Money::parsePositive(''));
+same('Float refused', null, Money::parsePositive(49.9));
+same('Text refused', null, Money::parsePositive('abc'));
+same('Exponent refused', null, Money::parsePositive('1e3'));
+same('Over DECIMAL(10,2) refused', null, Money::parsePositive('100000000'));
+same('Largest DECIMAL(10,2)', 9999999999, Money::parsePositive('99999999.99'));
+
+// ---------------------------------------------------------------- Slugs
+same('Slug simple', 'linen-shirt', Slug::from('Linen Shirt'));
+same('Slug accents', 'veste-ete-legere', Slug::from('Veste Été Légère'));
+same('Slug cedilla and ligature', 'garcon-coeur', Slug::from('Garçon Cœur'));
+same('Slug German', 'strasse-grun', Slug::from('Straße Grün'));
+same('Slug punctuation collapsed', 'tee-shirt-100-cotton', Slug::from('  Tee-shirt -- 100% cotton!  '));
+same('Slug apostrophe', 'levis-style-denim', Slug::from("Levi's style denim"));
+same('Slug ampersand', 'black-and-white', Slug::from('Black & White'));
+same('Slug empty fallback', 'product', Slug::from('***'));
+check('Slug length capped', strlen(Slug::from(str_repeat('a', 300))) <= 170);
+$taken = ['linen-shirt', 'linen-shirt-2'];
+same('Slug unique: free', 'wool-coat', Slug::unique('wool-coat', static fn (string $s): bool => in_array($s, $taken, true)));
+same('Slug unique: duplicates -> -3', 'linen-shirt-3', Slug::unique('linen-shirt', static fn (string $s): bool => in_array($s, $taken, true)));
+same('Slug unique: one duplicate -> -2', 'tee-2', Slug::unique('tee', static fn (string $s): bool => $s === 'tee'));
+
+// ---------------------------------------------------------------- Produit (admin)
+$product = ['name' => 'Linen Shirt', 'category_id' => '5', 'collection_id' => 3, 'gender' => 'men', 'unit_cost_eur' => '12.50',
+    'image_url' => 'https://cdn.example.com/a.jpg', 'prices' => ['EUR' => '49.90', 'GBP' => '42.00', 'USD' => '54']];
+[$data, $prices] = AdminCatalogService::validateProductFields($product);
+same('Product valid: cost in cents', 1250, $data['unit_cost_eur']);
+same('Product valid: 3 prices in cents', ['EUR' => 4990, 'GBP' => 4200, 'USD' => 5400], $prices);
+same('Product valid: ids as int', [5, 3], [$data['category_id'], $data['collection_id']]);
+$fields = static function (array $input): array {
+    try {
+        AdminCatalogService::validateProductFields($input);
+        return [];
+    } catch (ValidationException $e) {
+        return array_keys($e->getFields());
+    }
+};
+same('Product: missing GBP price refused', ['prices.GBP'], $fields(['prices' => ['EUR' => '49.90', 'USD' => '54']] + $product));
+same('Product: zero cost refused', ['unit_cost_eur'], $fields(['unit_cost_eur' => '0'] + $product));
+same('Product: comma price refused', ['prices.EUR'], $fields(['prices' => ['EUR' => '49,90', 'GBP' => '42', 'USD' => '54']] + $product));
+same('Product: unknown gender refused', ['gender'], $fields(['gender' => 'other'] + $product));
+same('Product: empty name refused', ['name'], $fields(['name' => '  '] + $product));
+check('Image: https accepted', AdminCatalogService::imageUrlError('https://cdn.example.com/img/a.jpg') === null);
+check('Image: http accepted', AdminCatalogService::imageUrlError('http://localhost:8000/img/a.jpg') === null);
+check('Image: site path accepted', AdminCatalogService::imageUrlError('/assets/img/products/a.svg') === null);
+foreach (['javascript:alert(1)', 'JavaScript:alert(1)', 'data:image/png;base64,AAAA', '//evil.example/a.jpg', 'ftp://x.example/a.jpg',
+          'img/a.jpg', 'https://x.example/a b.jpg', '/a.jpg" onerror="x', 'https:/x'] as $bad) {
+    check("Image refused: {$bad}", AdminCatalogService::imageUrlError($bad) !== null);
+}
+same('Activation: complete', [], AdminCatalogService::activationProblems(['EUR' => 1, 'GBP' => 1, 'USD' => 1], 1));
+same('Activation: missing USD and variant', ['prices', 'variants'], array_keys(AdminCatalogService::activationProblems(['EUR' => 1, 'GBP' => 1], 0)));
+same('Stock: valid adjustment', [-3, 'damaged'], AdminCatalogService::validateStockAdjustment(['delta' => '-3', 'reason' => 'damaged']));
+throws('Stock: zero delta refused', ValidationException::class, static fn () => AdminCatalogService::validateStockAdjustment(['delta' => 0, 'reason' => 'restock']));
+throws('Stock: decimal delta refused', ValidationException::class, static fn () => AdminCatalogService::validateStockAdjustment(['delta' => '1.5', 'reason' => 'restock']));
+throws('Stock: unknown reason refused', ValidationException::class, static fn () => AdminCatalogService::validateStockAdjustment(['delta' => 5, 'reason' => 'gift']));
+same('Variant: SKU upper-cased', 'ULT-TEE-M', AdminCatalogService::validateVariant(['sku' => ' ult-tee-m ', 'size' => 'M', 'color' => 'Black'])['sku']);
+throws('Variant: SKU with space refused', ValidationException::class, static fn () => AdminCatalogService::validateVariant(['sku' => 'ULT TEE', 'size' => 'M', 'color' => 'Black']));
+throws('Variant: negative stock refused', ValidationException::class, static fn () => AdminCatalogService::validateVariant(['sku' => 'ULT-1', 'size' => 'M', 'color' => 'Black', 'stock' => -1]));
+same('Bool "0" -> false', false, AdminCatalogService::bool('0', 'is_active'));
+throws('Bool "yes" refused', ValidationException::class, static fn () => AdminCatalogService::bool('yes', 'is_active'));
+
+// ---------------------------------------------------------------- Expédition et recherche (admin)
+same('Shipping valid (tracking upper-cased)', ['carrier' => 'DHL', 'tracking_number' => 'JD0123456789'], AdminOrderService::validateShipping(['carrier' => 'DHL', 'tracking_number' => 'jd0123456789']));
+throws('Shipping: unknown carrier refused', ValidationException::class, static fn () => AdminOrderService::validateShipping(['carrier' => 'Pigeon', 'tracking_number' => 'ABC12345']));
+throws('Shipping: tracking too short refused', ValidationException::class, static fn () => AdminOrderService::validateShipping(['carrier' => 'UPS', 'tracking_number' => 'AB12']));
+throws('Shipping: tracking with dash refused', ValidationException::class, static fn () => AdminOrderService::validateShipping(['carrier' => 'UPS', 'tracking_number' => 'AB-123456']));
+same('Search "ULT-000123"', ['order_id' => 123, 'email' => null], AdminOrderService::parseSearch('ULT-000123'));
+same('Search "ult123"', ['order_id' => 123, 'email' => null], AdminOrderService::parseSearch('ult123'));
+same('Search e-mail', ['order_id' => null, 'email' => 'ann@'], AdminOrderService::parseSearch(' ann@ '));
+
+// ---------------------------------------------------------------- Codes promo (admin)
+$coupon = ['code' => ' spring_25 ', 'discount_percent' => '15', 'start_date' => '2027-03-01', 'end_date' => '2027-03-31', 'max_uses' => '', 'utm_campaign' => 'ss27_launch'];
+$c = CouponAdminService::validate($coupon, null);
+same('Coupon: code upper-cased', 'SPRING_25', $c['code']);
+same('Coupon: percent normalised', '15.00', $c['discount_percent']);
+same('Coupon: empty max_uses = no limit', null, $c['max_uses']);
+$cfields = static function (array $input, ?array $existing = null): array {
+    try {
+        CouponAdminService::validate($input, $existing);
+        return [];
+    } catch (ValidationException $e) {
+        return array_keys($e->getFields());
+    }
+};
+same('Coupon: code too short', ['code'], $cfields(['code' => 'AB1'] + $coupon));
+same('Coupon: code with space', ['code'], $cfields(['code' => 'SPRING 25'] + $coupon));
+same('Coupon: 0% refused', ['discount_percent'], $cfields(['discount_percent' => '0'] + $coupon));
+same('Coupon: 0.5% refused', ['discount_percent'], $cfields(['discount_percent' => '0.5'] + $coupon));
+same('Coupon: 100% accepted', [], $cfields(['discount_percent' => '100'] + $coupon));
+same('Coupon: 100.01% refused', ['discount_percent'], $cfields(['discount_percent' => '100.01'] + $coupon));
+same('Coupon: 3 decimals refused', ['discount_percent'], $cfields(['discount_percent' => '12.555'] + $coupon));
+same('Coupon: end before start refused', ['end_date'], $cfields(['end_date' => '2027-02-28'] + $coupon));
+same('Coupon: same start and end accepted', [], $cfields(['end_date' => '2027-03-01'] + $coupon));
+same('Coupon: max_uses 0 refused', ['max_uses'], $cfields(['max_uses' => '0'] + $coupon));
+same('Coupon: utm required on creation', ['utm_campaign'], $cfields(['utm_campaign' => ''] + $coupon));
+same('Coupon: utm upper case refused', ['utm_campaign'], $cfields(['utm_campaign' => 'SS27'] + $coupon));
+$legacy = ['id' => 1, 'code' => 'WELCOME10', 'discount_percent' => '10.00', 'start_date' => null, 'end_date' => null, 'max_uses' => null, 'times_used' => 4, 'utm_campaign' => null, 'is_active' => true];
+same('Legacy coupon without utm: other fields editable', [], $cfields(['code' => 'WELCOME10', 'discount_percent' => '12', 'utm_campaign' => ''], $legacy));
+same('Used coupon: code locked', ['code'], $cfields(['code' => 'WELCOME15', 'discount_percent' => '10', 'utm_campaign' => ''], $legacy));
+same('Used coupon: utm locked', ['utm_campaign'], $cfields(['code' => 'WELCOME10', 'discount_percent' => '10', 'utm_campaign' => 'new_one'], $legacy));
+same('Used coupon: max_uses below times_used refused', ['max_uses'], $cfields(['code' => 'WELCOME10', 'discount_percent' => '10', 'max_uses' => '3'], $legacy));
+$unused = ['times_used' => 0, 'utm_campaign' => 'aw26_launch', 'code' => 'AW26LAUNCH'] + $legacy;
+same('Unused coupon: code and utm editable', [], $cfields(['code' => 'AW26START', 'discount_percent' => '20', 'utm_campaign' => 'aw26_start'], $unused));
+same('Unused coupon: utm cannot be removed', ['utm_campaign'], $cfields(['code' => 'AW26LAUNCH', 'discount_percent' => '20', 'utm_campaign' => ''], $unused));
+
+// ---------------------------------------------------------------- Collections (admin)
+$collection = ['name' => 'Spring-Summer 2027', 'season' => 'ss', 'season_year' => '2027', 'launch_date' => '2027-02-18', 'description' => ''];
+$v = CollectionAdminService::validate($collection, null);
+same('Collection: season upper-cased, year int, empty description null', ['SS', 2027, null], [$v['season'], $v['season_year'], $v['description']]);
+$colfields = static function (array $input, ?array $existing = null): array {
+    try {
+        CollectionAdminService::validate($input, $existing);
+        return [];
+    } catch (ValidationException $e) {
+        return array_keys($e->getFields());
+    }
+};
+same('Collection: unknown season', ['season'], $colfields(['season' => 'FW'] + $collection));
+same('Collection: year 1999 refused', ['season_year'], $colfields(['season_year' => '1999'] + $collection));
+same('Collection: year 2101 refused', ['season_year'], $colfields(['season_year' => '2101'] + $collection));
+same('Collection: bad date refused', ['launch_date'], $colfields(['launch_date' => '2027-02-30'] + $collection));
+same('Collection: empty name refused', ['name'], $colfields(['name' => ''] + $collection));
+$withProducts = ['id' => 4, 'name' => 'AW26', 'season' => 'AW', 'season_year' => 2026, 'launch_date' => '2026-10-02', 'description' => null, 'product_count' => 12];
+same('Collection with products: rename allowed', [], $colfields(['name' => 'Autumn-Winter 26', 'season' => 'AW', 'season_year' => '2026', 'launch_date' => '2026-10-02'], $withProducts));
+same('Collection with products: season/year/date locked', ['season', 'season_year', 'launch_date'], $colfields(['name' => 'X', 'season' => 'SS', 'season_year' => '2027', 'launch_date' => '2026-10-03'], $withProducts));
+same('Collection with products: omitted locked fields kept', 2026, CollectionAdminService::validate(['name' => 'X'], $withProducts)['season_year']);
+same('Collection without products: all editable', [], $colfields($collection, ['product_count' => 0] + $withProducts));
 
 // ---------------------------------------------------------------- Résultat
 $total = $passed + count($failures);

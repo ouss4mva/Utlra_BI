@@ -87,7 +87,9 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 | `Auth` | Client connecté : `check()`, `id()`, `user()`, `isAdmin()`, `currency()`, `login()`, `logout()`. |
 | `Utm` | Capture et lecture des UTM : `Utm::first()` (cookie), `Utm::last()` (session). |
 | `ValidationException`, `AuthException` | Erreurs métier portant un code HTTP (422/409, 401/429) et des messages par champ. |
-| `Money` | Calculs d'argent en centimes entiers. |
+| `Money` | Calculs d'argent en centimes entiers ; `parsePositive("49.90")` pour les prix saisis par l'admin. |
+| `AuditLog` | Journal des actions admin : une ligne JSON par action dans `storage/logs/admin_audit.log`, clés sensibles retirées. |
+| `Slug` | `Slug::from(texte)` et `Slug::unique(base, existe)` : slug ASCII, suffixe `-2`, `-3`… si déjà pris. |
 | `ErrorHandler` | Erreurs → 404/500 HTML ou JSON, journalisation. |
 | `Logger`, `HttpException` | Journal fichier ; exception portant un code HTTP. |
 | `helpers.php` | Fonctions globales `e()`, `url()`, `asset()`. |
@@ -116,7 +118,8 @@ même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 8. **Erreurs.**
    - `display_errors` est toujours désactivé.
    - Les erreurs 5xx sont journalisées dans `storage/logs`.
-   - Une URL `/api/...` reçoit du JSON. Une URL de page reçoit la coquille React (qui affiche sa propre 404) ; PHP ne rend une page d'erreur HTML que pour un fichier absent (`/x.css`), une méthode refusée (405) ou une erreur serveur (500).
+   - Une URL `/api/...` reçoit du JSON. Une URL de page reçoit la coquille React : avec le code **200** si le chemin est une page connue (`SpaController::PAGES`), sinon **404** (React affiche alors sa page 404). PHP ne rend une page d'erreur HTML (`app/Views/errors/404|403|500.php`) que pour un fichier absent (`/x.css`), une méthode refusée (405) ou une erreur serveur (500).
+   - Côté React, `ErrorBoundary` (dans `Layout`) remplace une page qui plante par « Something went wrong », sans détail ; il se réinitialise au changement de page.
    - Le détail technique n'apparaît sur la page que si `app.debug = true`.
    - Le statut est envoyé avec une ligne complète (`HTTP/1.1 419 Page Expired`) : sinon Apache transforme les codes non standard en 500.
 9. **Aucun secret dans le dépôt** : tout est dans `config/config.php`, ignoré par git.
@@ -235,7 +238,7 @@ Déclarés par alias dans `App::run()` et appliqués dans les fichiers de routes
 | `csrf` | `CsrfMiddleware` | Sur POST, PUT, PATCH, DELETE de l'API : jeton obligatoire, sinon **419** JSON. |
 | `guest` | `GuestMiddleware` | `POST /auth/register`, `/auth/login` : **409** « Already authenticated » si déjà connecté. |
 | `auth` | `AuthMiddleware` | **401** JSON « Unauthenticated ». |
-| `admin` | `AdminMiddleware` | **403** JSON si le rôle n'est pas `admin`. À placer après `auth`. |
+| `admin` | `AdminMiddleware` | **404** (même réponse qu'une route inconnue) si le rôle n'est pas `admin` : l'espace admin n'est pas révélé. À placer après `auth`. |
 
 Ordre : toute l'API passe par `['csrf']`, la coquille par `['utm']`.
 Les middlewares d'une route s'exécutent dans l'ordre de déclaration : groupe extérieur d'abord.
@@ -314,6 +317,7 @@ Les UTM sont lus dans l'URL de la page d'arrivée, quand PHP sert la coquille. U
 | `src/hooks/` | `useApi(path)` (lecture GET avec annulation), `usePageTitle(title)`. |
 | `src/components/` | `Layout`, `Header`, `Footer`, `Field` (libellé + erreur accessibles), `Alert`, `guards.jsx`. |
 | `src/pages/` | Une page par route : `HomePage`, `ShopPage`, `ProductPage`, `CartPage`, `CheckoutPage`, `LoginPage`, `RegisterPage`, `NotFoundPage`… ; `pages/account/` : espace client (`AccountLayout` et ses pages, voir § 13). |
+| `src/admin/` | Espace admin, chargé à part (`React.lazy`, fichier `AdminApp-*.js`) : `AdminApp` (barre latérale et routes), `useAction` (envoi protégé contre le double clic), une page par écran (voir § 14). |
 | `src/styles/app.css` | Feuille de style unique. |
 
 **Chargement d'une page**
@@ -640,3 +644,107 @@ Tout est derrière `AuthMiddleware` (401 pour un visiteur, CSRF sur PUT et POST)
 - Retour sur une ligne dont la commande n'est pas `delivered`.
 - Avis d'un client qui n'a jamais reçu le produit.
 
+
+## 14. Administration
+
+**Accès.**
+- API `/api/v1/admin/*` : middlewares `auth` puis `admin`. Visiteur **401** ; client non admin **404**, corps identique à celui d'une route inconnue (on ne révèle pas que l'espace existe).
+- Pages `/admin` et `/admin/...` (`SpaController::admin`, déclarée avant la route générique) : visiteur → **303** vers `/login?next=/admin…` ; client non admin → coquille avec le code **404** (React affiche sa page 404) ; admin → coquille 200.
+- React : `RequireAdmin` (dans `guards.jsx`) refait la même chose pour l'affichage ; le lien *Admin* de l'en-tête n'apparaît que pour `role = 'admin'`. L'espace est un fichier JS à part (`React.lazy`) : un client ne le télécharge jamais.
+- Le compte admin est créé par `scripts/create_admin.php` (aucun mot de passe par défaut). `Auth::user()` relit le rôle à chaque requête : un rôle retiré s'applique immédiatement.
+
+**Endpoints** (tous en JSON, CSRF sur POST, PUT, PATCH).
+
+| Méthode et chemin | Contrôleur → service | Rôle |
+|---|---|---|
+| `GET /admin/ping`, `GET /admin/stats` | `AdminApiController` → `AdminDashboardService` | Contrôle d'accès ; tableau de bord |
+| `GET /admin/products?collection=&category=&active=&q=&page=` | `AdminProductApiController` → `AdminCatalogService` | Liste (20 par page) |
+| `GET /admin/products/options` | idem | Catégories feuilles, collections, genres, devises, motifs de stock |
+| `POST /admin/products`, `GET` et `PUT /admin/products/{id}` | idem | Création (inactive), détail, modification |
+| `POST /admin/products/{id}/activation` `{active}` | idem | Activer / désactiver |
+| `POST /admin/products/{id}/variants` | idem | Ajouter une variante |
+| `PATCH /admin/variants/{id}` `{active}` | idem | Activer / désactiver une variante |
+| `POST /admin/variants/{id}/stock` `{delta, reason}` | idem | Ajuster le stock |
+| `GET /admin/orders?status=&from=&to=&q=&page=`, `GET /admin/orders/{id}` | `AdminOrderApiController` → `AdminOrderService` | Liste (20 par page), détail avec `allowed_actions` |
+| `POST /admin/orders/{id}/action` `{action, carrier?, tracking_number?}` | idem | `mark_paid`, `ship`, `deliver`, `cancel` |
+| `GET /admin/returns?status=&reason=&q=&page=` | `AdminReturnApiController` → `AdminReturnService` | Liste avec `allowed_transitions` |
+| `POST /admin/returns/{id}/transition` `{status}` | idem | `approved`, `rejected`, `received`, `refunded` |
+| `GET` et `POST /admin/coupons`, `PUT /admin/coupons/{id}`, `POST /admin/coupons/{id}/activation` | `AdminCouponApiController` → `CouponAdminService` | Codes promo |
+| `GET` et `POST /admin/collections`, `PUT /admin/collections/{id}` | `AdminCollectionApiController` → `CollectionAdminService` | Collections |
+
+Les services reçoivent l'identifiant de l'admin en paramètre (`$adminId`), jamais la session.
+
+**Règles communes.**
+- **Aucune suppression physique** : produits, variantes et codes promo se désactivent ; les collections ne se suppriment ni ne se désactivent (choix validé).
+- **Liste blanche** des colonnes modifiables : `Product::EDITABLE`, `Coupon::EDITABLE`, `Collection::EDITABLE`. Un champ inconnu (`slug`, `times_used`, `is_active` dans un PUT…) est ignoré.
+- **Transitions sous verrou** : transaction, `SELECT … FOR UPDATE`, nouvelle vérification de l'état **sous le verrou**, puis `UPDATE … WHERE status = :from`. Une action répétée ou arrivée en même temps qu'une autre répond **409** avec la raison (« This action is not possible on a shipped order. »). L'interface recharge alors la page.
+- **Ordre des verrous** (pas d'interblocage avec le tunnel de commande) : commande (avec paiement et expédition) → variantes par `variant_id` croissant → code promo. Retour : la ligne `returns`, puis la variante. Produit : la ligne `products`, puis la variante.
+- **Erreurs** : 422 avec `fields` pour la saisie (`prices.EUR`, `tracking_number`…), 409 pour un conflit d'état, 404 pour un identifiant inconnu.
+- **Journal d'audit** (`Core\AuditLog`) : après chaque action réussie, une ligne JSON dans `storage/logs/admin_audit.log` :
+  ```json
+  {"at":"2026-12-14T14:24:06Z","admin_id":5,"action":"order.ship","entity":"order","id":5,"before":{"status":"paid","payment":"paid"},"after":{"status":"shipped","carrier":"Royal Mail","tracking_number":"RM123456789GB"}}
+  ```
+  Les clés `password`, `password_hash`, `hash`, `token`, `csrf`, `secret`, `email`, `phone`, `address` sont retirées. `admin_id` 0 = script. Le fichier est ignoré par git et inaccessible depuis le web.
+
+**Commandes : `OrderStateMachine`** (fonctions pures, testées dans `tests/run.php`).
+
+| Action | De → vers | Condition | Effets |
+|---|---|---|---|
+| `mark_paid` | pending → paid | paiement `pending` par `bank_transfer` ou `cash_on_delivery` | paiement `paid`, `paid_at` |
+| `ship` | paid → shipped | transporteur de `shipping.carriers`, suivi 6 à 40 lettres ou chiffres (mis en majuscules) | `shipments` : `in_transit`, `shipped_at` |
+| `deliver` | shipped → delivered | expédition existante | `delivered`, `delivered_at = GREATEST(maintenant, shipped_at)` |
+| `cancel` | pending ou paid → cancelled | | paiement pending → `failed`, paid → `refunded` (`paid_at` conservé) ; stock et utilisation du code rendus |
+
+- Carte et PayPal ne se marquent pas payés à la main : ils sont confirmés en ligne.
+- Le paiement à la livraison est marqué payé **avant** l'expédition (choix validé : une seule machine pour tous les moyens).
+- L'annulation est **une seule méthode**, `OrderService::cancel($orderId, $from)`, partagée par l'admin (`['pending','paid']`), le client et le paiement refusé (`cancelUnpaid`, `['pending']`).
+- PayPal : passer à `refunded` ne rembourse pas chez PayPal (l'identifiant de capture n'est pas stocké) ; l'écran le rappelle. Limite documentée.
+- `scripts/test_concurrent_transition.php` lance deux processus qui expédient la même commande : une seule expédition, l'autre reçoit 409.
+
+**Retours : `ReturnStateMachine`.**
+
+| De | Vers possibles | Effets |
+|---|---|---|
+| requested | approved, rejected | |
+| approved | received | stock + quantité, **sauf** motif `defect` (`ReturnStateMachine::restocks`) |
+| received | refunded | `refunded_at` posé |
+| rejected, refunded | (aucun) | |
+
+`refund_amount` est fixé à la demande du client et n'est jamais modifié ; `payments.status` n'est pas touché par un retour.
+
+**Catalogue : `AdminCatalogService`.**
+- Prix saisis en texte (`"49.90"`, point, 2 décimales au plus, > 0) via `Money::parsePositive` ; un nombre flottant JSON est refusé. Les **3 devises** sont obligatoires.
+- `slug` généré une fois depuis le nom (`Slug::unique`), **jamais modifié** ensuite.
+- `image_url` : `http(s)://hôte/…` ou chemin `/…` ; `javascript:`, `data:`, espaces, guillemets et `< >` refusés.
+- Un produit est créé **inactif**. Il ne s'active qu'avec ses 3 prix et au moins une variante active (`activationProblems`). Désactiver la dernière variante d'un produit actif est permis mais signalé.
+- Stock : ajustement par delta (±100 000 au plus), motif obligatoire (`restock`, `inventory_correction`, `damaged`, `other`), sous verrou ; jamais sous 0 (422 avec le stock actuel). Le motif n'existe que dans le journal d'audit (pas de table de mouvements).
+- Un produit ou une variante désactivé est refusé à l'estimation de commande et à la commande (« … is no longer available. »). Les commandes passées gardent leurs prix et coûts (copiés dans `order_items`).
+
+**Codes promo : `CouponAdminService`.**
+- Code : 4 à 30 caractères `A-Z 0-9 _ -`, unique ; **figé** dès que `times_used > 0`.
+- Remise 1 à 100 %, 2 décimales au plus. Dates facultatives, fin ≥ début. `max_uses` vide (illimité) ou ≥ 1 et ≥ `times_used`.
+- `utm_campaign` : obligatoire à la création et à chaque modification ; un ancien code à NULL reste modifiable sans la renseigner ; figée dès la première utilisation.
+- Seules les colonnes réellement modifiées sont écrites ; l'état affiché (`valid`, `inactive`, `not_started`, `expired`, `exhausted`) vient de `CouponService::evaluate`, la règle du panier.
+
+**Collections : `CollectionAdminService`.**
+- Saison + année uniques. Dès qu'un produit est rattaché, `season`, `season_year` et `launch_date` sont **figés** (lecture seule à l'écran, avec la raison) ; nom et description restent modifiables.
+- La collection de l'accueil (`Collection::current`) est la plus récente **déjà lancée qui a un produit actif** : créer une collection future ou vide ne vide pas l'accueil.
+
+**Tableau de bord : `AdminDashboardService` / `AdminStats`.**
+- Commandes et chiffre d'affaires du jour (UTC) et des 30 derniers jours, en EUR : `SUM(total_amount × fx_rate_to_eur)` hors commandes annulées.
+- Travail en attente (paiements hors ligne à encaisser, commandes à expédier, retours à traiter), stock bas (variantes actives ≤ 5), 5 meilleures ventes sur 30 jours.
+
+**Interface (`frontend/src/admin`).**
+- Seules les actions de `allowed_actions` / `allowed_transitions` sont affichées ; l'API refait tous les contrôles.
+- Expédition : formulaire transporteur + suivi. Annulation : confirmation. Champs figés en lecture seule avec la raison.
+- `useAction` : bouton désactivé pendant l'envoi (un double clic n'envoie qu'une requête), message de succès, bandeau d'erreur et erreurs par champ (422), rechargement sur 409.
+- `useApi(path, { keepPrevious: true })` garde les données affichées pendant un rechargement (les messages ne disparaissent pas).
+
+**Contrôles ajoutés à `scripts/check_integrity.php`.**
+- Commande `shipped` ou `delivered` sans expédition (existait déjà).
+- Commande annulée dont le paiement n'est ni `failed` ni `refunded`.
+- Commande livrée dont l'expédition n'est pas `delivered`.
+- `coupons.times_used` différent du nombre de commandes non annulées qui l'utilisent.
+- Produit actif sans ses 3 prix.
+- Retour `received` ou `refunded` sur une commande non livrée.
+- **Avertissement** (n'influe pas sur le code de sortie) : produit actif sans variante active.

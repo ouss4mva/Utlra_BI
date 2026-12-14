@@ -17,7 +17,7 @@ use App\Models\Review;
 use DateTimeImmutable;
 
 /**
- * Commandes existantes : annulation d'une commande non payée (réutilisée par l'admin au prompt 7),
+ * Commandes existantes : annulation commune (paiement refusé, client, admin : cancel()),
  * lectures côté client (liste, détail) et annulation par le client. Ne lit jamais la session :
  * le client est toujours passé en paramètre et chaque lecture est filtrée par customer_id.
  */
@@ -46,27 +46,54 @@ final class OrderService
     }
 
     /**
-     * Annule une commande encore 'pending' : commande 'cancelled', paiement 'failed', stock remis ligne par ligne
-     * (ordre croissant de variant_id), utilisation du code promo rendue (jamais sous 0).
-     * UPDATE conditionnels : un second appel est sans effet. La commande reste en base (analyse).
-     * @return bool true si la commande vient d'être annulée
+     * Annulation commune (paiement refusé, client, admin), dans UNE transaction :
+     *   1. verrou sur la commande, son paiement et son expédition ; statut revérifié sous le verrou ;
+     *   2. verrous sur les variantes, ordre croissant de variant_id (même ordre que la commande : pas de verrou mortel) ;
+     *   3. commande 'cancelled' (UPDATE conditionnel) ;
+     *   4. paiement : pending -> failed, paid -> refunded (paid_at conservé) ;
+     *   5. stock remis ligne par ligne ; 6. utilisation du code promo rendue (jamais sous 0).
+     * $from : statuts de départ acceptés ('pending' seul, ou 'pending' et 'paid' pour l'admin).
+     * Un second appel, ou un appel concurrent, ne change rien. La commande reste en base (analyse).
+     * @param list<string> $from
+     * @return array{from:string, payment_from:?string, payment_to:?string, restocked:int}|null null si rien n'a changé
      */
-    public function cancelUnpaid(int $orderId): bool
+    public function cancel(int $orderId, array $from = ['pending']): ?array
     {
-        return ($this->db ?? Database::instance())->transaction(function () use ($orderId): bool {
-            $order = $this->orders->findById($orderId);
-            if ($order === null || !$this->orders->updateStatusIfCurrent($orderId, 'pending', 'cancelled')) {
-                return false;
+        return ($this->db ?? Database::instance())->transaction(function () use ($orderId, $from): ?array {
+            $order = $this->orders->lockForTransition($orderId);
+            if ($order === null || !in_array($order['status'], $from, true)
+                || OrderStateMachine::target($order['status'], 'cancel') === null) {
+                return null;
             }
-            $this->payments->updateIfStatus($orderId, 'pending', 'failed');
-            foreach ($this->orderItems->listByOrder($orderId) as $item) { // déjà triées par variant_id
+            $items = $this->orderItems->listByOrder($orderId); // triées par variant_id
+            $this->variants->lockForUpdate(array_column($items, 'variant_id'));
+            if (!$this->orders->updateStatusIfCurrent($orderId, $order['status'], 'cancelled')) {
+                return null;
+            }
+            $paymentFrom = $order['payment']['status'] ?? null;
+            $paymentTo = OrderStateMachine::paymentAfterCancel($paymentFrom);
+            if ($paymentTo !== null) {
+                $this->payments->updateIfStatus($orderId, $paymentFrom, $paymentTo);
+            }
+            $restocked = 0;
+            foreach ($items as $item) {
                 $this->variants->incrementStock($item['variant_id'], $item['quantity']);
+                $restocked += $item['quantity'];
             }
             if ($order['coupon_id'] !== null) {
                 $this->coupons->decrementUsed($order['coupon_id']);
             }
-            return true;
+            return ['from' => $order['status'], 'payment_from' => $paymentFrom, 'payment_to' => $paymentTo, 'restocked' => $restocked];
         });
+    }
+
+    /**
+     * Annule une commande encore 'pending' (paiement refusé ou abandonné, annulation par le client) :
+     * voir cancel(). @return bool true si la commande vient d'être annulée
+     */
+    public function cancelUnpaid(int $orderId): bool
+    {
+        return $this->cancel($orderId, ['pending']) !== null;
     }
 
     /**
@@ -197,7 +224,7 @@ final class OrderService
      * @param array{order:array<string, mixed>, items:list<array<string, mixed>>, returns:list<array<string, mixed>>} $data
      * @return array<string, mixed>
      */
-    private static function format(array $data): array
+    public static function format(array $data): array
     {
         $order = $data['order'];
         $money = static fn (int $cents): array => CatalogService::money($cents, $order['currency']);

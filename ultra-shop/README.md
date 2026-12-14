@@ -7,6 +7,8 @@ C'est un projet universitaire de Business Intelligence : la base transactionnell
 - **Frontend** : React 19 + React Router (JavaScript/JSX), compilé avec Vite, dans `frontend/`.
 - **Base** : MySQL 8 ou MariaDB 10.4+.
 - Architecture et conventions : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Dictionnaire de données (pour l'ETL) : [docs/data_dictionary.md](docs/data_dictionary.md).
+- Démonstration en 10 étapes avec preuves SQL : [docs/DEMO_SCENARIO.md](docs/DEMO_SCENARIO.md).
 
 Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, uniquement pour compiler le frontend.
 
@@ -30,8 +32,8 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
    copy config\config.example.php config\config.php
    ```
    puis renseigner `db.user` et `db.password` (XAMPP par défaut : `root` sans mot de passe).
-   La section `shipping` (frais de port par pays et seuils de livraison offerte, en centimes) est déjà remplie.
-   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »). Copier aussi `demo_payments` et `paypal` (prompt 5), puis `returns` (prompt 6). La ligne `'timezone'` de la section `app` peut être supprimée : l'application est désormais toujours en UTC.
+   La section `shipping` (frais de port par pays, seuils de livraison offerte en centimes, liste des transporteurs `carriers`) est déjà remplie.
+   **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »). Copier aussi `demo_payments` et `paypal` (prompt 5), `returns` (prompt 6), puis `shipping.carriers` (prompt 7 ; sans elle, la liste par défaut est utilisée). La ligne `'timezone'` de la section `app` peut être supprimée : l'application est désormais toujours en UTC.
    - `returns.window_days` (30 par défaut) : délai de retour en jours après la livraison.
    - `demo_payments` (`true` par défaut) : affiche la liste *Simulation result* (approved / declined) sur la page de commande. Mettre `false` hors démonstration.
    - `paypal` : vide = paiements simulés. Pour le **bac à sable PayPal gratuit**, créer un compte sur https://developer.paypal.com, puis *Apps & Credentials* → onglet *Sandbox* → *Create App*, et copier le *Client ID* et le *Secret* dans `paypal.client_id` / `paypal.secret` (jamais dans le dépôt). Les moyens *Card* et *PayPal* passent alors par PayPal : payer avec un compte acheteur de test (*Testing Tools → Sandbox Accounts*) ou une carte Visa / Mastercard de test (*Testing Tools → Card Testing*). Le numéro de carte est saisi chez PayPal, jamais sur Ultra.
@@ -50,6 +52,7 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
    - Le script demande l'e-mail, le prénom, le nom, le mot de passe (8 caractères minimum, saisi deux fois) et la ville (Paris par défaut).
    - La saisie du mot de passe est masquée quand la console le permet : PowerShell `Read-Host` sous Windows (cmd ou PowerShell), `stty` sous Linux/macOS. Sinon, par exemple dans Git Bash (mintty) ou avec une entrée redirigée, elle reste visible.
    - Un e-mail déjà utilisé est refusé. Aucun mot de passe par défaut n'existe.
+   - Une fois connecté avec ce compte, le lien **Admin** apparaît dans l'en-tête (espace `/admin`).
 8. **Catalogue de démonstration** (facultatif, en attendant le générateur de données) :
    ```
    C:\xampp\php\php.exe scripts\seed_demo_catalog.php            # 12 produits demo-, rejouable
@@ -97,7 +100,8 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 | `/checkout`, `/orders/{id}/confirmation` | Commande (connexion obligatoire) et confirmation (propriétaire seulement, 404 sinon) |
 | `/register`, `/login` | Inscription, connexion (pages React) |
 | `/account`, `/account/profile`, `/account/password`, `/account/orders`, `/account/orders/{id}`, `/account/returns` | Espace client : vue d'ensemble, profil (pays puis ville), mot de passe, commandes (filtre, 10 par page), détail avec annulation, retour par ligne et avis, retours |
-| `/page-inconnue` | Page 404 React |
+| `/admin`, `/admin/products`, `/admin/orders`, `/admin/returns`, `/admin/coupons`, `/admin/collections` | Espace admin. Visiteur : redirection vers `/login?next=` ; client non admin : page 404 (code HTTP 404) |
+| `/page-inconnue` | Page 404 React, avec le code HTTP 404 |
 | `/api/v1/health` | `{"ok":true,"data":{"db":"up"}}` (503 `{"ok":false,...}` si la base est arrêtée) |
 | `/api/v1/countries` | `{"ok":true,"data":[...]}` (liste vide tant que les données de référence ne sont pas chargées) |
 | `/api/v1/countries/FR/cities` | Villes du pays (liste vide si aucune) |
@@ -112,7 +116,8 @@ Pour revenir aux fichiers compilés : remettre `'dev_server' => ''` puis `npm ru
 | `PUT /api/v1/account/profile`, `PUT /api/v1/account/password` | Profil (liste blanche : role, email, palier… ignorés) ; mot de passe (ancien obligatoire, 5 échecs → 15 min) |
 | `/api/v1/account/orders?status=delivered&page=2`, `/api/v1/account/orders/{id}`, `POST …/{id}/cancel` | Commandes du client ; détail ; annulation d'un virement ou paiement à la livraison non réglé. Commande d'un autre client : 404 |
 | `/api/v1/account/returns`, `POST /api/v1/account/returns`, `POST /api/v1/account/reviews` | Retours (`order_item_id`, `quantity`, `reason`) ; avis (`product_id`, `rating`, `comment`) |
-| `/api/v1/admin/ping` | `{"ok":true,"data":{"status":"ok"}}` pour l'administrateur, 403 pour un client, 401 sinon |
+| `/api/v1/admin/ping` | `{"ok":true,"data":{"status":"ok"}}` pour l'administrateur, **404** pour un client (l'espace admin n'est pas révélé), 401 sinon |
+| `/api/v1/admin/stats`, `/admin/products`, `/admin/orders`, `/admin/returns`, `/admin/coupons`, `/admin/collections` | API d'administration (liste complète : [docs/ARCHITECTURE.md § 14](docs/ARCHITECTURE.md)) |
 | `/api/v1/inconnu` | `{"ok":false,"error":"Not Found"}` avec le code 404 |
 
 En ligne de commande :
@@ -123,7 +128,7 @@ Le script affiche l'état de la base, le fuseau de PHP et de la session MySQL (t
 
 ## Tests
 
-Tests automatiques des règles d'argent (Money, répartition des remises, codes promo, frais de port, quantités, remboursements des retours) et de la fenêtre de retour de 30 jours, en PHP pur, sans base de données :
+Tests automatiques en PHP pur, sans base de données : règles d'argent (Money, répartition des remises, codes promo, frais de port, quantités, remboursements des retours), fenêtre de retour de 30 jours, machines à états des commandes et des retours, et validations de l'admin (prix, slug, image, stock, variante, expédition, codes promo, collections) :
 ```
 php tests/run.php
 ```
@@ -133,10 +138,11 @@ Commandes :
 ```
 php scripts/test_oversell.php      # deux processus achètent le dernier article : une seule commande réussit
 php scripts/test_return_race.php   # deux demandes de retour simultanées sur la même ligne : une seule passe
-php scripts/check_integrity.php    # cohérence des commandes, retours et avis pour l'ETL ; code 1 s'il y a une violation
+php scripts/test_concurrent_transition.php  # deux admins expédient la même commande en même temps : une seule expédition, l'autre reçoit 409
+php scripts/check_integrity.php    # cohérence des commandes, paiements, expéditions, retours, codes promo et avis pour l'ETL ; code 1 s'il y a une violation (les WARN n'en sont pas)
 ```
 
-Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md), [espace client](tests/account_scenario.md).
+Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalogue](tests/catalog_scenario.md), [panier](tests/cart_scenario.md), [commande](tests/checkout_scenario.md), [espace client](tests/account_scenario.md), [administration](tests/admin_scenario.md).
 
 ## Débogage
 
@@ -156,3 +162,31 @@ Scénarios de test manuels : [authentification](tests/auth_scenario.md), [catalo
 - Dates : PHP et la session MySQL sont en UTC ; l'API renvoie des dates ISO 8601 (`…Z`).
 - Panier : la session ne garde que les identifiants de variantes, les quantités et le code promo saisi ; prix, noms et stock sont relus en base. 10 codes promo essayés au plus par session et par 10 minutes.
 - Les pages React se protègent pour l'affichage seulement : les vrais contrôles (connexion, rôle admin) sont faits par l'API PHP.
+- Administration : visiteur 401 (page : connexion), client non admin **404** (l'espace n'est pas révélé). Champs modifiables en liste blanche, aucune suppression (désactivation), chaque changement de statut sous verrou `SELECT … FOR UPDATE` avec revérification (une action répétée ou concurrente répond 409).
+- Journal d'audit `storage/logs/admin_audit.log` : une ligne JSON par action admin (qui, quoi, avant, après), sans mot de passe, jeton, e-mail, téléphone ni adresse.
+- En-têtes : `Content-Security-Policy` (`frame-ancestors 'none'`, `object-src 'none'`…), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` ; `Strict-Transport-Security` en HTTPS seulement. Cookie de session `HttpOnly`, `SameSite=Lax`.
+- Erreurs : pages 404, 403 et 500 sans détail technique (sauf `debug`) ; côté React, une erreur d'affichage montre « Something went wrong » au lieu d'une page blanche.
+
+## Administration
+
+Espace `/admin` (compte créé par `scripts/create_admin.php`) :
+
+| Page | Contenu |
+|---|---|
+| Dashboard | Commandes et chiffre d'affaires (EUR) du jour et des 30 jours, travail en attente, stock bas, meilleures ventes |
+| Products | Création (inactive), modification, 3 prix obligatoires, variantes, ajustement de stock avec motif, activation / désactivation |
+| Orders | Liste filtrée (20 par page), détail, actions *Mark as paid* (virement, paiement à la livraison), *Ship*, *Mark as delivered*, *Cancel* |
+| Returns | *Approve* / *Reject*, *Mark as received* (remise en stock sauf défaut), *Mark as refunded* |
+| Coupons | Création, modification (code et campagne figés après la première utilisation), activation |
+| Collections | Création, modification (saison, année, lancement figés dès qu'un produit est rattaché) |
+
+L'interface ne propose que les actions possibles ; l'API refait tous les contrôles.
+
+## Limites connues
+
+- **Remboursement PayPal** : annuler une commande payée par PayPal passe le paiement à `refunded` dans Ultra, mais n'envoie **pas** l'argent : l'identifiant de capture PayPal n'est pas stocké (pas de colonne prévue). Le remboursement se fait dans le tableau de bord PayPal ; l'écran le rappelle. Idem pour le remboursement d'un retour, enregistré par statut seulement.
+- **Paiement à la livraison** : il est marqué payé par l'admin **avant** l'expédition (une seule machine à états pour tous les moyens hors ligne).
+- **Motif d'ajustement de stock** : gardé dans le journal d'audit uniquement (pas de table de mouvements de stock dans le schéma).
+- **Collections** : ni suppression ni désactivation ; pas de colonne `updated_at`, donc rechargement complet côté ETL (comme `countries`, `cities`, `categories`, `product_prices`).
+- **Statuts d'expédition** `preparing` et `lost` : présents dans le schéma, non utilisés par les écrans.
+- `admin_id` 0 dans le journal d'audit = action d'un script en ligne de commande.

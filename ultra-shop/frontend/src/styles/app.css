@@ -295,3 +295,26 @@ button.button { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .rating-input input { position: absolute; opacity: 0; pointer-events: none; }
 .rating-input label:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 3px; }
 .review-form .flash { margin: .75rem 0 0; }
+
+/* ---------- Espace admin ---------- */
+.toolbar-wrap { flex-wrap: wrap; }
+.toolbar input[type="search"], .toolbar input[type="date"] {
+    font: inherit; padding: .45rem .6rem; border: 1px solid #c9c9c9; border-radius: var(--radius); background: var(--paper);
+}
+.admin-columns { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); margin-top: 1rem; }
+.stat-link { text-decoration: none; }
+.stat-link:hover { border-color: var(--ink); }
+.text-ko { color: var(--ko); font-weight: 600; }
+.admin-panel { margin: 1rem 0; }
+.admin-panel h2 { margin-top: 0; }
+.admin-panel .flash { margin: .75rem 0 0; }
+.admin-form h2 { margin-top: 1.5rem; }
+.admin-form.panel h2 { margin-top: 0; }
+.admin-form textarea, .admin-subform textarea { font: inherit; }
+.field input[readonly] { background: var(--soft); color: var(--muted); }
+.admin-section { margin-top: 2.5rem; }
+.admin-subform { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.admin-subform h3 { margin: 0 0 .75rem; }
+.button-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.data-table .actions { white-space: nowrap; }
+.data-table .actions .button + .button { margin-left: .35rem; }
