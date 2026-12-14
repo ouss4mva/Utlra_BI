@@ -45,6 +45,7 @@
 .button-link:hover, .link-button:hover { --btn-bg: transparent; text-decoration-thickness: 2px; }
 .link-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .button-sm, .button-small { min-height: 2.25rem; padding: var(--space-2) var(--space-4); font-size: var(--text-xs); }
+@media (max-width: 899px) { .button-sm, .button-small { min-height: var(--tap-min); } } /* cible tactile de 44 px */
 .button-lg { min-height: 3.5rem; padding: var(--space-4) var(--space-8); font-size: var(--text-base); }
 .button-block { display: flex; width: 100%; }
 

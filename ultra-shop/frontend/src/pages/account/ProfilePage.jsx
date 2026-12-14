@@ -3,6 +3,7 @@ import { api } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/Field.jsx';
+import Button from '../../components/ui/Button.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { usePageTitle } from '../../hooks/usePageTitle.js';
 
@@ -66,11 +67,13 @@ export default function ProfilePage() {
     else if (cities.error) cityPlaceholder = 'Could not load cities';
 
     return (
-        <section className="form-page">
-            <h1>My profile</h1>
-            <p className="muted">Email: <strong>{user.email}</strong> <span className="hint">(cannot be changed)</span></p>
+        <section className="account-form-page">
+            <header className="account-head">
+                <h1>My profile</h1>
+                <p className="muted">Email: <strong>{user.email}</strong> <span className="hint">(cannot be changed)</span></p>
+            </header>
 
-            <form className="form" onSubmit={submit} noValidate>
+            <form className="form card account-form" onSubmit={submit} noValidate>
                 <div className="form-row">
                     <Field id="first_name" label="First name" error={errors.first_name}>
                         <input maxLength={60} required autoComplete="given-name" {...bind('first_name')} />
@@ -113,7 +116,7 @@ export default function ProfilePage() {
                     <label htmlFor="marketing_opt_in">Send me news and offers from Ultra</label>
                 </div>
                 {message && <Alert type={message.type}>{message.text}</Alert>}
-                <button type="submit" className="button" disabled={saving}>{saving ? 'Saving…' : 'Save profile'}</button>
+                <div className="form-actions"><Button type="submit" loading={saving}>{saving ? 'Saving…' : 'Save profile'}</Button></div>
             </form>
         </section>
     );

@@ -1,37 +1,5 @@
 /* Ancienne feuille : règles de pages pas encore refaites (supprimée à la fin de la refonte) */
 :root { --ink: #16140f; --paper: #f7f4ee; --muted: #6b655b; --line: #cfc7b9; --soft: #f1ede6; --accent: #3d2bff; --ok: #1e6b45; --ko: #a2261e; --radius: 0; }
-/* ---------- Espace client ---------- */
-.account-layout { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
-@media (min-width: 820px) { .account-layout { grid-template-columns: 12rem 1fr; } }
-.account-nav ul { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem; }
-@media (min-width: 820px) { .account-nav ul { flex-direction: column; } }
-.account-nav a { display: block; padding: .45rem .75rem; border-radius: var(--radius); text-decoration: none; font-weight: 500; }
-.account-nav a:hover { background: var(--soft); }
-.account-nav a.active { background: var(--ink); color: var(--paper); }
-.account-main { min-width: 0; }
-.account-main h1 { margin-top: 0; }
-.stat-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin: 1rem 0; }
-.stat { display: flex; flex-direction: column; gap: .2rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); }
-.stat-label { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.stat-value { font-size: 1.5rem; font-weight: 700; }
-.tier-silver { color: #6d7580; }
-.tier-gold { color: #a17a12; }
-.toolbar { display: flex; align-items: center; gap: .75rem; margin: 1rem 0; }
-.toolbar label { font-weight: 600; }
-.order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-.order-head h1 { margin-bottom: .2rem; }
-.order-columns { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin-bottom: 1.5rem; }
-.order-columns .panel { margin-top: 0; }
-.order-totals { max-width: 22rem; margin-left: auto; }
-.return-row td { background: var(--soft); }
-.return-form { padding: .5rem .25rem; }
-.return-form .form-row { max-width: 32rem; }
-.cancel-box { border: 1px dashed var(--accent); border-radius: var(--radius); padding: .25rem 1rem; margin: 1rem 0; }
-.plain-list { list-style: none; padding: 0; margin: 0 0 .5rem; }
-.plain-list li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
-.review-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
-.review-grid .panel { margin-top: 0; }
-
 /* ---------- Espace admin ---------- */
 .toolbar-wrap { flex-wrap: wrap; }
 .admin-columns { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); margin-top: 1rem; }
