@@ -20,7 +20,9 @@ $status ??= 500;
     <?php else: ?>
         <h1><?= e($message) ?></h1>
     <?php endif; ?>
-    <p><a class="button" href="<?= e(url('/')) ?>">Back to home</a></p>
+    <p class="actions">
+        <a class="button" href="<?= e(url('/')) ?>">Back to home</a>
+    </p>
 
     <?php if (!empty($debug)): ?>
         <pre class="debug"><?= e($debug) ?></pre>

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Alert from '../components/Alert.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 import Field from '../components/Field.jsx';
+import Button from '../components/ui/Button.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 
@@ -84,10 +86,12 @@ export default function RegisterPage() {
     else if (cities.data?.length === 0) cityPlaceholder = 'No city available';
 
     return (
-        <section className="form-page">
-            <h1>Create your account</h1>
-            <p className="muted">Already have an account? <Link to="/login">Sign in</Link></p>
-
+        <AuthLayout
+            wide
+            title="Create your account"
+            intro={<>Already have an account? <Link to="/login">Sign in</Link></>}
+            aside={{ title: 'Join Ultra.', points: ['Prices in your own currency', 'Free delivery above the threshold of your country', 'Returns within 30 days of delivery'] }}
+        >
             <Alert type="error">{message}</Alert>
 
             <form className="form" onSubmit={handleSubmit} noValidate>
@@ -155,10 +159,10 @@ export default function RegisterPage() {
                     <label htmlFor="marketing_opt_in">Send me news and offers from Ultra</label>
                 </div>
 
-                <button type="submit" className="button" disabled={submitting}>
+                <Button type="submit" size="lg" block loading={submitting}>
                     {submitting ? 'Creating account…' : 'Create account'}
-                </button>
+                </Button>
             </form>
-        </section>
+        </AuthLayout>
     );
 }

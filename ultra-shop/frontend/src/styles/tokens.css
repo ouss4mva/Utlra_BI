@@ -1,0 +1,123 @@
+/*
+ * Ultra : jetons de design. FICHIER DE RÉFÉRENCE UNIQUE.
+ * Toute couleur, taille, marge, rayon, ombre ou durée de l'interface vient d'ici (voir docs/DESIGN_SYSTEM.md).
+ * Changer l'accent : --color-accent, --color-accent-hover, --color-accent-soft.
+ * Changer les polices : --font-display, --font-sans (et src/styles/fonts.css).
+ */
+:root {
+    /* Couleurs : papier chaud, encre, pierre, un seul accent */
+    --color-paper: #f7f4ee;           /* fond de page */
+    --color-surface: #fffdf9;         /* cartes, champs, tiroirs */
+    --color-stone-50: #f1ede6;        /* surfaces secondaires */
+    --color-stone-100: #ece7de;
+    --color-stone-200: #e0d9cd;
+    --color-stone-300: #cfc7b9;       /* filets */
+    --color-stone-500: #8f887c;       /* bordures de champs (3:1) */
+    --color-ink: #16140f;             /* texte */
+    --color-ink-2: #4f4a42;           /* texte secondaire */
+    --color-muted: #6b655b;           /* légendes (AA sur papier et pierre) */
+    --color-on-ink: #f7f4ee;          /* texte sur fond encre */
+
+    --color-accent: #3d2bff;          /* bleu-violet « Ultra » : actions importantes seulement */
+    --color-accent-hover: #2a1ad8;
+    --color-accent-soft: #e7e5fb;
+    --color-on-accent: #ffffff;
+
+    --color-success: #1e6b45;
+    --color-success-bg: #e3efe6;
+    --color-warning: #7a5200;
+    --color-warning-bg: #f5ead2;
+    --color-error: #a2261e;
+    --color-error-bg: #f6e1dd;
+    --color-info: #2d2a8c;
+    --color-info-bg: #e7e5fb;
+
+    --color-line: var(--color-stone-300);
+    --color-overlay: rgb(22 20 15 / 0.45);
+
+    /* Typographie */
+    --font-display: 'Instrument Serif', 'Iowan Old Style', 'Times New Roman', serif;
+    --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+    --text-2xs: 0.6875rem;   /* 11 : surtitres en capitales */
+    --text-xs: 0.75rem;      /* 12 : légendes */
+    --text-sm: 0.875rem;     /* 14 : interface dense */
+    --text-base: 1rem;       /* 16 : texte */
+    --text-md: 1.125rem;     /* 18 : chapeau */
+    --text-lg: 1.375rem;     /* 22 : titre de carte */
+    --text-xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);   /* titre de section */
+    --text-2xl: clamp(2.25rem, 1.7rem + 2.4vw, 3.5rem);   /* titre de page */
+    --text-display: clamp(3.25rem, 1.5rem + 8vw, 9rem);   /* titre d'accueil */
+
+    --leading-tight: 1.02;
+    --leading-snug: 1.2;
+    --leading-normal: 1.55;
+    --tracking-caps: 0.14em;
+    --tracking-wordmark: 0.32em;
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+
+    /* Espacements : échelle de 4 px */
+    --space-0: 0;
+    --space-1: 0.25rem;   /* 4 */
+    --space-2: 0.5rem;    /* 8 */
+    --space-3: 0.75rem;   /* 12 */
+    --space-4: 1rem;      /* 16 */
+    --space-5: 1.25rem;   /* 20 */
+    --space-6: 1.5rem;    /* 24 */
+    --space-8: 2rem;      /* 32 */
+    --space-10: 2.5rem;   /* 40 */
+    --space-12: 3rem;     /* 48 */
+    --space-16: 4rem;     /* 64 */
+    --space-20: 5rem;     /* 80 */
+    --space-24: 6rem;     /* 96 */
+    --space-32: 8rem;     /* 128 */
+
+    /* Formes */
+    --radius-0: 0;
+    --radius-sm: 2px;
+    --radius-md: 4px;
+    --radius-pill: 999px;
+    --border-hairline: 1px solid var(--color-line);
+    --shadow-none: none;
+    --shadow-sm: 0 1px 2px rgb(22 20 15 / 0.06);
+    --shadow-overlay: 0 24px 60px rgb(22 20 15 / 0.18);
+
+    /* Mise en page */
+    --container: 82.5rem;         /* 1320 */
+    --container-text: 45rem;      /* 720 : textes longs, formulaires */
+    --container-form: 30rem;      /* 480 : connexion */
+    --gutter: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+    --header-height: 4rem;
+    --tap-min: 2.75rem;           /* 44 px : cible tactile minimale */
+    /* Points de rupture (repris tels quels dans les @media, les variables n'y sont pas permises) :
+       --bp-sm 600px (2 colonnes), --bp-md 900px (menu complet, colonnes latérales), --bp-lg 1200px (grille large) */
+    --bp-sm: 600px;
+    --bp-md: 900px;
+    --bp-lg: 1200px;
+
+    /* Mouvement */
+    --duration-fast: 150ms;
+    --duration-base: 200ms;
+    --duration-slow: 250ms;
+    --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+    /* Focus */
+    --focus-ring: 2px solid var(--color-accent);
+    --focus-offset: 2px;
+
+    /* Couches */
+    --z-header: 30;
+    --z-drawer: 50;
+    --z-modal: 60;
+    --z-toast: 70;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --duration-fast: 0ms;
+        --duration-base: 0ms;
+        --duration-slow: 0ms;
+    }
+}

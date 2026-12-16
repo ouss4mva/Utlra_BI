@@ -2,6 +2,8 @@ import { Fragment, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client.js';
 import Alert from '../../components/Alert.jsx';
+import Icon from '../../components/ui/Icon.jsx';
+import { ErrorState, Skeleton, SkeletonText } from '../../components/ui/States.jsx';
 import ReviewForm from '../../components/ReviewForm.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { useApi } from '../../hooks/useApi.js';
@@ -23,8 +25,16 @@ export default function OrderDetailPage() {
     usePageTitle(order ? `Order ${order.number}` : 'Order');
 
     if (!valid || error?.status === 404) return <NotFoundPage />;
-    if (error) return <Alert type="error">{error.message}</Alert>;
-    if (loading || !order) return <p className="muted">Loading order…</p>;
+    if (error) return <ErrorState title="This order could not be loaded" message={error.message} />;
+    if (loading || !order) {
+        return (
+            <section className="order-detail" aria-busy="true">
+                <Skeleton width="50%" height="2.5rem" />
+                <div style={{ marginTop: '2rem' }}><SkeletonText lines={5} /></div>
+                <p className="visually-hidden" role="status">Loading order…</p>
+            </section>
+        );
+    }
 
     const reload = (message) => {
         setNotice(message);
@@ -34,7 +44,7 @@ export default function OrderDetailPage() {
 
     return (
         <section className="order-detail">
-            <p><Link to="/account/orders">← My orders</Link></p>
+            <p className="back-link"><Link to="/account/orders" className="link-back"><Icon name="arrow" size={16} className="icon-flip" /> My orders</Link></p>
             <div className="order-head">
                 <div>
                     <h1>Order {order.number}</h1>
@@ -42,25 +52,26 @@ export default function OrderDetailPage() {
                 </div>
                 <StatusBadge status={order.status} />
             </div>
+            <OrderTimeline order={order} />
             {notice && <Alert type={notice.type}>{notice.text}</Alert>}
             {order.can_cancel && <CancelOrder order={order} onDone={reload} />}
 
             <div className="order-columns">
-                <div className="panel">
-                    <h2>Payment</h2>
+                <div className="card">
+                    <h2 className="card-title">Payment</h2>
                     <p>{METHOD_LABELS[order.payment?.method] ?? '—'} · <StatusBadge kind="payment" status={order.payment?.status} /></p>
-                    {order.payment?.paid_at && <p className="muted">Paid on {formatDateTime(order.payment.paid_at)}</p>}
+                    {order.payment?.paid_at && <p className="muted small">Paid on {formatDateTime(order.payment.paid_at)}</p>}
                 </div>
-                <div className="panel">
-                    <h2>Delivery address</h2>
+                <div className="card">
+                    <h2 className="card-title">Delivery address</h2>
                     <p>{order.address.line}<br />{order.address.postal_code} {order.address.city}<br />{order.address.country}</p>
                 </div>
-                <div className="panel">
-                    <h2>Shipment</h2>
+                <div className="card">
+                    <h2 className="card-title">Shipment</h2>
                     {order.shipment ? (
-                        <dl className="details">
+                        <dl className="details details-compact">
                             <dt>Carrier</dt><dd>{order.shipment.carrier}</dd>
-                            <dt>Tracking</dt><dd>{order.shipment.tracking_number ?? '—'}</dd>
+                            <dt>Tracking</dt><dd className="tabular">{order.shipment.tracking_number ?? '—'}</dd>
                             <dt>Status</dt><dd><StatusBadge kind="shipment" status={order.shipment.status} /></dd>
                             <dt>Shipped</dt><dd>{formatDate(order.shipment.shipped_at)}</dd>
                             <dt>Delivered</dt><dd>{formatDate(order.shipment.delivered_at)}</dd>
@@ -69,54 +80,94 @@ export default function OrderDetailPage() {
                 </div>
             </div>
 
-            <h2>Items</h2>
-            <table className="data-table order-lines">
-                <thead>
-                    <tr>
-                        <th scope="col">Product</th><th scope="col">Size</th><th scope="col">Colour</th><th scope="col">Qty</th>
-                        <th scope="col" className="num">Unit price</th><th scope="col" className="num">Discount</th>
-                        <th scope="col" className="num">Net</th><th scope="col">Returned</th><th scope="col"><span className="visually-hidden">Actions</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {order.lines.map((line) => <OrderLine key={line.order_item_id} line={line} order={order} onReturned={reload} />)}
-                </tbody>
-            </table>
+            <div className="section-head"><h2>Items</h2></div>
+            <div className="table-wrap table-stack-wrap">
+                <table className="data-table order-lines table-stack">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th><th scope="col">Size</th><th scope="col">Colour</th><th scope="col">Qty</th>
+                            <th scope="col" className="num">Unit price</th><th scope="col" className="num">Discount</th>
+                            <th scope="col" className="num">Net</th><th scope="col">Returned</th><th scope="col"><span className="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {order.lines.map((line) => <OrderLine key={line.order_item_id} line={line} order={order} onReturned={reload} />)}
+                    </tbody>
+                </table>
+            </div>
 
             <dl className="summary order-totals">
                 <dt>Subtotal</dt><dd>{order.subtotal.formatted}</dd>
-                {order.discount.amount > 0 && (<><dt>Discount{order.coupon ? ` (${order.coupon})` : ''}</dt><dd>−{order.discount.formatted}</dd></>)}
+                {order.discount.amount > 0 && (<><dt>Discount{order.coupon ? ` (${order.coupon})` : ''}</dt><dd className="summary-discount">−{order.discount.formatted}</dd></>)}
                 <dt>Shipping</dt><dd>{order.shipping_fee.amount === 0 ? 'Free' : order.shipping_fee.formatted}</dd>
                 <dt className="summary-total">Total ({order.currency})</dt><dd className="summary-total">{order.total.formatted}</dd>
             </dl>
 
             {order.returns.length > 0 && (
-                <>
-                    <h2>Returns for this order</h2>
+                <section className="order-returns" aria-labelledby="order-returns-title">
+                    <div className="section-head"><h2 id="order-returns-title">Returns for this order</h2></div>
                     <ul className="plain-list">
                         {order.returns.map((r) => (
                             <li key={r.id}>
-                                {r.quantity} × {r.product.name} <span className="muted">({r.product.color}, {r.product.size})</span> · {REASON_LABELS[r.reason] ?? r.reason} · {r.refund.formatted} · <StatusBadge kind="return" status={r.status} /> <span className="muted">requested {formatDate(r.requested_at)}</span>
+                                <span>{r.quantity} × {r.product.name} <span className="muted">({r.product.color}, {r.product.size})</span> · {REASON_LABELS[r.reason] ?? r.reason} · <span className="tabular">{r.refund.formatted}</span></span>
+                                <span className="plain-list-end"><StatusBadge kind="return" status={r.status} /> <span className="muted small">requested {formatDate(r.requested_at)}</span></span>
                             </li>
                         ))}
                     </ul>
-                    <p className="muted">Shipping fees are not refunded.</p>
-                </>
+                    <p className="muted small">Shipping fees are not refunded.</p>
+                </section>
             )}
 
             {reviewable.length > 0 && (
-                <>
-                    <h2>Review your items</h2>
+                <section aria-labelledby="order-reviews-title">
+                    <div className="section-head"><h2 id="order-reviews-title">Review your items</h2></div>
                     <div className="review-grid">
                         {reviewable.map((p) => (
-                            <div className="panel" key={p.product_id}>
+                            <div className="card" key={p.product_id}>
                                 <ReviewForm compact productId={p.product_id} productName={p.name} review={p.review} />
                             </div>
                         ))}
                     </div>
-                </>
+                </section>
             )}
         </section>
+    );
+}
+
+/**
+ * Frise de la commande : passée, payée, expédiée, livrée (dates fournies par l'API).
+ * Commande annulée, refusée ou remboursée : l'étape finale l'indique. Affichage seulement.
+ */
+function OrderTimeline({ order }) {
+    const paidAt = order.payment?.paid_at ?? null;
+    const shippedAt = order.shipment?.shipped_at ?? null;
+    const deliveredAt = order.shipment?.delivered_at ?? null;
+    let steps = [
+        { label: 'Placed', date: order.ordered_at },
+        { label: 'Paid', date: paidAt },
+        { label: 'Shipped', date: shippedAt },
+        { label: 'Delivered', date: deliveredAt },
+    ];
+    const ends = { cancelled: 'Cancelled', failed: 'Payment failed', refunded: 'Refunded' };
+    if (ends[order.status]) {
+        steps = steps.filter((st) => st.date);
+        steps.push({ label: ends[order.status], date: null, end: true });
+    }
+    const current = steps.findIndex((st) => !st.date && !st.end);
+    return (
+        <ol className={`order-timeline${ends[order.status] ? ' is-ended' : ''}`} aria-label="Order progress">
+            {steps.map((st, i) => {
+                const done = Boolean(st.date) || st.end;
+                const state = st.end ? 'is-end' : done ? 'is-done' : i === current ? 'is-next' : 'is-todo';
+                return (
+                    <li key={st.label} className={`timeline-step ${state}`}>
+                        <span className="timeline-dot" aria-hidden="true">{done && !st.end ? <Icon name="check" size={12} /> : null}</span>
+                        <span className="timeline-step-label">{st.label}</span>
+                        <span className="timeline-step-date">{st.date ? formatDate(st.date) : st.end ? '' : 'Pending'}</span>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
@@ -151,7 +202,7 @@ function CancelOrder({ order, onDone }) {
             ) : (
                 <p>
                     This order is not paid yet.{' '}
-                    <button type="button" className="button button-small button-outline" onClick={() => setConfirming(true)}>Cancel order</button>
+                    <button type="button" className="button button-small button-secondary" onClick={() => setConfirming(true)}>Cancel order</button>
                 </p>
             )}
         </div>
@@ -165,23 +216,23 @@ function OrderLine({ line, order, onReturned }) {
     return (
         <Fragment>
             <tr>
-                <td><Link to={`/products/${line.slug}`}>{line.name}</Link></td>
-                <td>{line.size}</td>
-                <td>{line.color}</td>
-                <td>{line.quantity}</td>
-                <td className="num">{line.unit_price.formatted}</td>
-                <td className="num">{line.discount.amount > 0 ? `−${line.discount.formatted}` : '—'}</td>
-                <td className="num">{line.net.formatted}</td>
-                <td>{line.returned_quantity}</td>
-                <td>
+                <td data-label="Product"><Link to={`/products/${line.slug}`} className="strong-link">{line.name}</Link></td>
+                <td data-label="Size">{line.size}</td>
+                <td data-label="Colour">{line.color}</td>
+                <td data-label="Qty">{line.quantity}</td>
+                <td data-label="Unit price" className="num">{line.unit_price.formatted}</td>
+                <td data-label="Discount" className="num">{line.discount.amount > 0 ? `−${line.discount.formatted}` : '—'}</td>
+                <td data-label="Net" className="num">{line.net.formatted}</td>
+                <td data-label="Returned">{line.returned_quantity}</td>
+                <td className="cell-action">
                     {ret.eligible
-                        ? <button type="button" className="button button-small button-outline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Return</button>
+                        ? <button type="button" className="button button-small button-secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Return</button>
                         : order.status === 'delivered' && <span className="hint">{ret.reason}</span>}
                 </td>
             </tr>
             {open && ret.eligible && (
                 <tr className="return-row">
-                    <td colSpan={9}>
+                    <td colSpan={9} className="return-cell">
                         <ReturnForm line={line} onDone={(text) => { setOpen(false); onReturned({ type: 'success', text }); }} />
                     </td>
                 </tr>
@@ -221,7 +272,7 @@ function ReturnForm({ line, onDone }) {
             <div className="form-row">
                 <div className="field">
                     <label htmlFor={`${prefix}-qty`}>Quantity</label>
-                    <select id={`${prefix}-qty`} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}
+                    <select id={`${prefix}-qty`} className="input select" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}
                         aria-invalid={errors.quantity ? 'true' : undefined} aria-describedby={errors.quantity ? `${prefix}-qty-error` : undefined}>
                         {Array.from({ length: max }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
@@ -229,7 +280,7 @@ function ReturnForm({ line, onDone }) {
                 </div>
                 <div className="field">
                     <label htmlFor={`${prefix}-reason`}>Reason</label>
-                    <select id={`${prefix}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} required
+                    <select id={`${prefix}-reason`} className="input select" value={reason} onChange={(e) => setReason(e.target.value)} required
                         aria-invalid={errors.reason ? 'true' : undefined} aria-describedby={errors.reason ? `${prefix}-reason-error` : undefined}>
                         <option value="">Choose a reason</option>
                         {RETURN_REASONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -238,7 +289,7 @@ function ReturnForm({ line, onDone }) {
                 </div>
             </div>
             {message && <Alert type="error">{message}</Alert>}
-            <button type="submit" className="button button-small" disabled={sending}>{sending ? 'Sending…' : 'Request return'}</button>
+            <button type="submit" className="button button-small button-dark" disabled={sending}>{sending ? 'Sending…' : 'Request return'}</button>
         </form>
     );
 }

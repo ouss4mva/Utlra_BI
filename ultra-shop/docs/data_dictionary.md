@@ -86,7 +86,7 @@ order_items 1─N returns · customers N─N products via reviews
 | `phone` | VARCHAR(30) | oui | Facultatif. |
 | `gender` | ENUM('F','M','X') | oui | Facultatif. |
 | `birth_date` | DATE | oui | Facultatif ; 18 ans au moins. |
-| `loyalty_tier` | ENUM | non | `standard` (défaut), `silver`, `gold`. Non modifiable par le client ; aucun écran ne le change (réservé au générateur de données). |
+| `loyalty_tier` | ENUM | non | `standard` (défaut), `silver`, `gold`. Non modifiable par le client ; aucun écran ne le change. Calculé par le générateur de données (`docs/DATA_GENERATOR.md`) à partir du montant net des commandes livrées, en EUR, hors frais de port : `silver` dès 600 €, `gold` dès 2 000 €. |
 | `marketing_opt_in` | TINYINT(1) | non | 1 = accepte les e-mails marketing. |
 | `first_utm_source`, `first_utm_campaign` | VARCHAR(100) | oui | UTM de la **première visite** (cookie de 90 jours, attribution d'acquisition), posés à l'inscription, jamais modifiés. |
 | `created_at` | DATETIME | non | Date d'inscription. |

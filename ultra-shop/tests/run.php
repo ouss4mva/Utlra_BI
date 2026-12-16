@@ -20,6 +20,7 @@ use App\Core\Money;
 use App\Core\Slug;
 use App\Core\ValidationException;
 use App\Models\Coupon;
+use App\Models\Review;
 use App\Services\AdminCatalogService;
 use App\Services\AdminOrderService;
 use App\Services\CartService;
@@ -161,6 +162,19 @@ same('Shipping FR remaining from 20.00', 4000, $shipping->quote('fr', 2000)['rem
 check('Shipping unknown country', !$shipping->ships('JP'));
 throws('Shipping quote unknown country', InvalidArgumentException::class, static fn () => $shipping->quote('JP', 100));
 throws('Shipping without config', RuntimeException::class, static fn () => new ShippingService(['rates' => []]));
+same('Shipping: free-delivery thresholds by currency', ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000], $shipping->freeFrom());
+same('Shipping: invalid thresholds ignored', ['EUR' => 100], (new ShippingService(['rates' => [], 'free_from' => ['eur' => 100, 'GBP' => 0, 'USD' => '7000']]))->freeFrom());
+
+// ---------------------------------------------------------------- Synthèse des avis
+$dist = static fn (array $s): array => array_map(static fn (array $d): int => $d['count'], $s['distribution']);
+same('Reviews: no review', ['average' => null, 'count' => 0, 'distribution' => [5, 4, 3, 2, 1]], (static function () {
+    $s = Review::summarize([]);
+    return ['average' => $s['average'], 'count' => $s['count'], 'distribution' => array_column($s['distribution'], 'rating')];
+})());
+same('Reviews: distribution 5 to 1, missing ratings at 0', [2, 0, 1, 0, 0], $dist(Review::summarize([['rating' => '5', 'n' => '2'], ['rating' => '3', 'n' => '1']])));
+same('Reviews: average rounded to 0.1', 4.3, Review::summarize([['rating' => 5, 'n' => 2], ['rating' => 3, 'n' => 1]])['average']);
+same('Reviews: count is the sum', 3, Review::summarize([['rating' => 5, 'n' => 2], ['rating' => 3, 'n' => 1]])['count']);
+same('Reviews: out-of-range ratings ignored', [0, 0, 0, 0, 1], $dist(Review::summarize([['rating' => 1, 'n' => 1], ['rating' => 6, 'n' => 4], ['rating' => 0, 'n' => 2]])));
 
 // ---------------------------------------------------------------- Quantités du panier
 same('Quantity "3"', 3, CartService::parseQuantity('3', 1));

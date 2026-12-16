@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, setCsrfToken } from '../../api/client.js';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/Field.jsx';
+import Button from '../../components/ui/Button.jsx';
 import { usePageTitle } from '../../hooks/usePageTitle.js';
 
 const EMPTY = { current_password: '', password: '', password_confirmation: '' };
@@ -39,9 +40,12 @@ export default function PasswordPage() {
     }
 
     return (
-        <section className="form-page form-narrow">
-            <h1>Change password</h1>
-            <form className="form" onSubmit={submit} noValidate>
+        <section className="account-form-page">
+            <header className="account-head">
+                <h1>Change password</h1>
+                <p className="muted">Use at least 8 characters. You stay signed in after the change.</p>
+            </header>
+            <form className="form card account-form account-form-narrow" onSubmit={submit} noValidate>
                 <Field id="current_password" label="Current password" error={errors.current_password}>
                     <input type="password" required autoComplete="current-password" {...bind('current_password')} />
                 </Field>
@@ -52,7 +56,7 @@ export default function PasswordPage() {
                     <input type="password" minLength={8} required autoComplete="new-password" {...bind('password_confirmation')} />
                 </Field>
                 {message && <Alert type={message.type}>{message.text}</Alert>}
-                <button type="submit" className="button" disabled={saving}>{saving ? 'Saving…' : 'Change password'}</button>
+                <div className="form-actions"><Button type="submit" loading={saving}>{saving ? 'Saving…' : 'Change password'}</Button></div>
             </form>
         </section>
     );

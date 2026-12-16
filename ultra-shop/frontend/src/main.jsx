@@ -4,8 +4,9 @@ import { BrowserRouter } from 'react-router';
 import App from './App.jsx';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import { boot } from './boot.js';
+import { ToastProvider } from './components/ui/Toast.jsx';
 import { ShopProvider } from './shop/ShopContext.jsx';
-import './styles/app.css';
+import './styles/index.css';
 
 createRoot(document.getElementById('root')).render(
     <StrictMode>
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')).render(
         <BrowserRouter basename={boot.basePath || '/'}>
             <AuthProvider>
                 <ShopProvider>
-                    <App />
+                    <ToastProvider>
+                        <App />
+                    </ToastProvider>
                 </ShopProvider>
             </AuthProvider>
         </BrowserRouter>

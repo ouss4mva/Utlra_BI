@@ -1,0 +1,6 @@
+# Fichiers lus dans les conteneurs Linux : toujours en fins de ligne LF, même après un checkout Windows
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+.dockerignore text eol=lf
+.env.example text eol=lf
+docker/** text eol=lf

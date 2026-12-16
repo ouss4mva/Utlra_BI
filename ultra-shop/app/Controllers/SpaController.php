@@ -12,7 +12,9 @@ use App\Core\ErrorHandler;
 use App\Core\Response;
 use App\Core\Vite;
 use App\Services\CartService;
+use App\Services\CatalogService;
 use App\Services\CurrencyContext;
+use App\Services\ShippingService;
 use Throwable;
 
 /**
@@ -47,6 +49,25 @@ final class SpaController extends Controller
         return $this->shell(Auth::isAdmin() ? 200 : 404);
     }
 
+    /**
+     * Seuils de livraison offerte par devise (config, sans SQL) : { EUR: {amount, currency, formatted}, ... }.
+     * Réglages absents : liste vide, la page s'affiche quand même.
+     * @return array<string, array{amount:int, currency:string, formatted:string}>
+     */
+    private static function freeShippingFrom(): array
+    {
+        try {
+            $out = [];
+            foreach ((new ShippingService())->freeFrom() as $currency => $cents) {
+                $out[$currency] = CatalogService::money($cents, $currency);
+            }
+            return $out;
+        } catch (Throwable $e) {
+            ErrorHandler::report($e);
+            return [];
+        }
+    }
+
     private function shell(int $status): Response
     {
         $user = null;
@@ -71,6 +92,7 @@ final class SpaController extends Controller
                 'currency' => $currency['current'],
                 'currencies' => $currency['available'],
                 'cartCount' => CartService::count(), // session seule, sans SQL
+                'freeShippingFrom' => self::freeShippingFrom(),
             ],
         ], $status, null)->withHeader('Cache-Control', 'no-store');
     }

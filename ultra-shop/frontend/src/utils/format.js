@@ -32,3 +32,24 @@ export function formatDateTime(iso) {
     if (!iso) return '—';
     return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
+
+/* Argent : l'API envoie { amount (centimes, entier), currency, formatted }. On ne fait que l'afficher. */
+const MONEY_LOCALES = { EUR: 'en-IE', GBP: 'en-GB', USD: 'en-US' };
+const moneyFormats = new Map();
+
+/** "€79.00", "£55.00", "$70.00" avec Intl.NumberFormat dans la devise du montant ; repli : texte de l'API. */
+export function formatMoney(money) {
+    if (!money) return '';
+    if (!Number.isInteger(money.amount) || !money.currency) return money.formatted ?? '';
+    try {
+        let format = moneyFormats.get(money.currency);
+        if (!format) {
+            format = new Intl.NumberFormat(MONEY_LOCALES[money.currency] ?? 'en-GB', { style: 'currency', currency: money.currency });
+            moneyFormats.set(money.currency, format);
+        }
+        // Centimes -> unités pour l'affichage seulement (2 décimales, aucun arrondi de calcul)
+        return format.format(money.amount / 100);
+    } catch {
+        return money.formatted ?? '';
+    }
+}
