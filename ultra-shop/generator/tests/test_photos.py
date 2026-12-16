@@ -9,8 +9,8 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ultra_data.catalog import BASES  # noqa: E402
-from ultra_data.photos import (CREDITS, MANIFEST, MODEL_QUERIES, Pexels, RateLimited, model_of,  # noqa: E402
-                               queries_for, write_photos)
+from ultra_data.photos import (CREDITS, MANIFEST, MODEL_QUERIES, Pexels, RateLimited, clean_key,  # noqa: E402
+                               model_of, queries_for, write_photos)
 
 JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
 
@@ -57,6 +57,12 @@ class QueryTest(unittest.TestCase):
                          [("navy kids wide leg jeans", "blue"), ("navy kids wide leg jeans", None),
                           ("kids wide leg jeans", None)])
         self.assertEqual(queries_for("Bucket Hat", "hats", "Camel", "unisex")[0], ("camel bucket hat", "brown"))
+
+
+class KeyTest(unittest.TestCase):
+    def test_quotes_and_spaces_around_the_key_are_removed(self):
+        for raw in ('abc123', ' abc123 ', '"abc123"', "'abc123'\r", ' "abc123" '):
+            self.assertEqual(clean_key(raw), "abc123")
 
 
 class WriteTest(unittest.TestCase):

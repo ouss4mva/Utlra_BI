@@ -114,7 +114,7 @@ class Pexels:
     """Client minimal de l'API Pexels, avec cache disque des recherches et des photos."""
 
     def __init__(self, api_key: str, cache: Path, timeout: float = 20.0):
-        self.api_key = api_key
+        self.api_key = clean_key(api_key)
         self.cache = cache
         self.timeout = timeout
         self.stats = Stats()
@@ -129,8 +129,13 @@ class Pexels:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=self.timeout) as response:
                 return response.read()
         except urllib.error.HTTPError as error:
-            if error.code in (401, 403):
-                raise PhotoError("Pexels refused the API key (check pexels.api_key / PEXELS_API_KEY).") from None
+            if error.code == 401:
+                raise PhotoError(f"Pexels: HTTP 401, API key not recognised ({len(self.api_key)} characters "
+                                 "received). Copy it again from https://www.pexels.com/api, without quotes "
+                                 "or spaces.") from None
+            if error.code == 403:
+                raise PhotoError("Pexels: HTTP 403, access forbidden (key disabled, or request blocked by "
+                                 "Pexels from this network). Check the key on https://www.pexels.com/api.") from None
             if error.code == 429:
                 raise RateLimited("Pexels hourly limit reached: run the generator again later "
                                   "(photos already found are cached).") from None
@@ -174,6 +179,11 @@ class Pexels:
         partial.replace(target)
         self.stats.downloads += 1
         return target
+
+
+def clean_key(value: str) -> str:
+    """Clé telle qu'on la colle souvent dans un .env : espaces, retour chariot ou guillemets autour retirés."""
+    return value.strip().strip("\"'").strip()
 
 
 def _is_plain_name(name: str) -> bool:
