@@ -6,7 +6,7 @@ Le générateur ne modifie pas le schéma (`bd.sql`) et n'ajoute aucune donnée 
 
 ## 1. Prérequis
 
-- Python 3.10 ou plus récent, avec PyMySQL et Pillow (dessin des visuels) :
+- Python 3.10 ou plus récent, avec PyMySQL :
   ```
   pip install -r generator/requirements.txt
   ```
@@ -38,8 +38,8 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `--dry-run` | Génère et contrôle sans rien écrire. |
 | `--yes` | Confirme la suppression des données existantes, puis écrit. |
 | `--no-check` | Ne lance pas `scripts/check_integrity.php` à la fin. |
-| `--images-dir DOSSIER` | Où écrire les visuels des produits. Par défaut : `public/assets/products`. |
-| `--no-images` | Ne dessine pas les visuels (écriture plus rapide). |
+| `--images-dir DOSSIER` | Où écrire les photos des produits. Par défaut : `public/assets/products`. |
+| `--no-images` | Ne touche pas aux photos des produits (aucune requête à Pexels). |
 
 | Profil | Clients | Commandes | Produits par collection | Durée mesurée* |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `shipments` | Transporteur selon le pays, numéro de suivi, dates d'expédition et de livraison. |
 | `returns` | Demandes de retour, avec le motif, la quantité, le statut et le remboursement. |
 | `reviews` | Avis après livraison, au plus un par client et par produit. Certains sont modifiés plus tard. |
-| Visuels (fichiers) | Une image par produit : `public/assets/products/<slug>.jpg` (voir ci-dessous). |
+| Photos (fichiers) | Une vraie photo par produit, venant de Pexels : `public/assets/products/<slug>.jpg`, plus `credits.json` (voir ci-dessous). |
 
 **Simulation.** Les données viennent d'une simulation à événements, jour après jour, qui joue les mêmes transitions que l'application.
 
@@ -95,15 +95,20 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
   - Les avis sont écrits après la livraison.
 - **Stock.** Il baisse à la commande et remonte à l'annulation. Quand une variante est en rupture, l'admin la réassortit 5 à 14 jours plus tard, sauf si le produit est démarqué ou en fin de série. Un client qui ne trouve pas sa taille choisit un autre coloris ou un autre article ; s'il ne trouve rien, la vente est perdue.
 
-**Visuels des produits.** Après l'écriture en base, le générateur dessine une image par produit avec Pillow (`generator/ultra_data/images.py`).
-- **Style :** packshot « à plat », en 800 × 1000 px (le ratio 4:5 des fiches), sur fond papier avec une ombre douce.
-- **Silhouette :** elle dépend de l'article et du modèle, tiré du nom. Par exemple : jean slim, large ou bootcut ; trench ceinturé, parka à capuche, manteau croisé ; t-shirt marinière ou débardeur ; sneaker basse ou montante ; tote, sac à dos ou banane ; bonnet, casquette ou bob. Les articles enfants sont un peu plus petits.
-- **Détails :** surpiqûres cuivrées des jeans, boutons, poches à rabat, bords-côtes, carreaux de la flanelle…
-- **Couleur :** c'est le premier coloris du produit, avec les mêmes teintes que les pastilles de l'interface (`frontend/src/utils/colors.js`).
-- **Emplacement :** les fichiers sont écrits dans `public/assets/products/<slug>.jpg`, l'emplacement que l'interface cherche déjà. Ils s'affichent donc sous XAMPP (sous-dossier) comme sous Docker, sans renseigner `products.image_url`, qui reste libre pour une vraie photo.
-- **Durée :** environ 0,6 s par image, soit un peu plus d'une minute pour le profil moyen. `--no-images` permet de s'en passer.
-- **Reproductibilité :** même produit, même image. Le dessin a son propre tirage aléatoire et ne change pas les données en base.
-- **Nettoyage :** les images du lancement précédent, listées dans `public/assets/products/.generated-images`, sont supprimées avant d'écrire les nouvelles. Une photo déposée à la main n'est jamais touchée, sauf si elle porte le slug d'un produit généré.
+**Photos des produits.** Après l'écriture en base, le générateur donne à chaque produit une vraie photo, cherchée sur [Pexels](https://www.pexels.com) (`generator/ultra_data/photos.py`).
+- **Ce que montre la photo :** les produits sont fictifs, donc la photo montre un article réel du même modèle. Par exemple, un vrai trench pour le « Trench Coat », un jean large pour le « Wide-Leg Jeans ».
+- **Coloris :** elle est dans le coloris du produit quand Pexels en trouve une. La recherche combine le mot (« camel women trench coat ») et un filtre de couleur. Faute de résultat, elle essaie sans filtre, puis sans couleur.
+- **Unicité :** chaque produit a une photo différente, recadrée en 800 × 1000 (le ratio des fiches).
+- **Clé API :** il faut une clé API Pexels **gratuite** (https://www.pexels.com/api, rubrique *Your API Key*).
+  - Sous Docker : `PEXELS_API_KEY=…` dans `.env`.
+  - Sous XAMPP : `'pexels' => ['api_key' => '…']` dans `config/config.php` (voir `config.example.php`), ou la variable d'environnement `PEXELS_API_KEY`.
+  - La clé n'est jamais écrite dans le code ni affichée. **Sans clé**, le générateur n'ajoute pas de photo et l'interface affiche son visuel de remplacement.
+- **Emplacement :** les fichiers sont écrits dans `public/assets/products/<slug>.jpg`, l'emplacement que l'interface cherche déjà (XAMPP et Docker). `products.image_url` reste libre.
+- **Crédits :** `public/assets/products/credits.json` donne, pour chaque produit, le photographe et la page Pexels de la photo. La [licence Pexels](https://www.pexels.com/license/) permet cet usage gratuitement, sans attribution obligatoire. Ce fichier sert à créditer les photographes, comme Pexels le demande.
+- **Cache :** `generator/.cache/pexels` (sous Docker, le volume `photo_cache`) garde les recherches et les photos. Un nouveau lancement ne refait aucune requête pour ce qui est déjà connu, et redonne les mêmes photos.
+- **Limite :** Pexels autorise 200 requêtes par heure. Il en faut environ 2 par produit au premier lancement, soit environ 240 pour le profil moyen. Si la limite est atteinte, le générateur s'arrête proprement : les produits restants n'ont pas de photo pour l'instant, et il suffit de relancer une heure plus tard pour compléter grâce au cache.
+- **Nettoyage :** les fichiers du lancement précédent, listés dans `public/assets/products/.generated-images`, sont supprimés d'abord. Une photo déposée à la main n'est jamais touchée, sauf si elle porte le slug d'un produit généré.
+- **`--no-images` :** laisse le dossier tel quel, sans aucune requête à Pexels.
 
 ## 4. Tendances intégrées pour l'analyse BI
 
@@ -165,4 +170,4 @@ python -m unittest discover -s generator/tests
 - **Paiements.** Ni identifiant de transaction ni capture PayPal ne sont stockés, comme dans l'application.
 - **Paniers abandonnés.** Ils ne sont pas enregistrés, car il n'y a pas de table pour eux. Seules les commandes passées existent.
 - **Statuts d'expédition.** `preparing` et `lost` ne sont pas utilisés, comme dans les écrans.
-- **Visuels.** Ce sont des illustrations, pas des photos, et il y en a une seule par produit (le schéma ne prévoit pas d'image par coloris) : elle montre le premier coloris. Les visuels sont ignorés par git, car ils sont régénérés à chaque lancement.
+- **Photos.** Elles montrent un article réel du même modèle, pas le produit fictif lui-même. Le coloris correspond le plus souvent, mais pas toujours. Les photos peuvent montrer une personne qui porte l'article. Il y a une seule photo par produit, car le schéma ne prévoit pas d'image par coloris. Il faut Internet et une clé Pexels au premier lancement. Les photos sont ignorées par git.

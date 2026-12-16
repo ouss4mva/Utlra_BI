@@ -71,7 +71,7 @@ services:
     volumes:
       # Journaux et compteurs de tentatives de connexion, conservés entre deux reconstructions
       - app_storage:/var/www/html/storage
-      # Visuels des produits, écrits par le générateur
+      # Photos des produits, écrites par le générateur
       - product_images:/var/www/html/public/assets/products
 
   # Outils, démarrés seulement sur demande (profil "tools" ou docker compose run)
@@ -84,9 +84,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Photos des produits (clé gratuite : pexels.com/api) ; vide = pas de photo
+      PEXELS_API_KEY: ${PEXELS_API_KEY:-}
     volumes:
       - product_images:/var/www/html/public/assets/products
+      # Recherches et photos Pexels déjà obtenues : pas de nouvelle requête au lancement suivant
+      - photo_cache:/var/www/html/generator/.cache
 
   phpmyadmin:
     image: phpmyadmin:5.2
@@ -105,3 +110,4 @@ volumes:
   db_data:
   app_storage:
   product_images:
+  photo_cache:

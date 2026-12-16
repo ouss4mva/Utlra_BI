@@ -42,7 +42,7 @@ COPY tests/ tests/
 COPY --from=frontend /src/public/build/ public/build/
 
 # config.php du conteneur = lecture des variables d'environnement ; storage/ inscriptible par Apache ;
-# public/assets/products inscriptible par le générateur (visuels des produits, volume partagé)
+# public/assets/products inscriptible par le générateur (photos des produits, volume partagé)
 RUN cp config/config.docker.php config/config.php \
     && mkdir -p public/assets/products \
     && chown -R www-data:www-data storage public/assets/products
@@ -65,6 +65,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 COPY generator/ generator/
+# Cache des photos Pexels (volume photo_cache), inscriptible par le générateur
+RUN mkdir -p generator/.cache && chown www-data:www-data generator/.cache
 
 USER www-data
 HEALTHCHECK NONE

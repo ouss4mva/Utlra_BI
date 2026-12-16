@@ -39,4 +39,7 @@ $config['paypal'] = array_merge($config['paypal'], [
     'secret' => $env('PAYPAL_SECRET'),
 ]);
 
+// Générateur de données : photos des produits (Pexels)
+$config['pexels'] = ['api_key' => $env('PEXELS_API_KEY')];
+
 return $config;

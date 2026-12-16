@@ -1,13 +1,13 @@
 """
 Générateur de données d'Ultra Shop : remplit ultra_oltp avec un historique cohérent
 (catalogue, clients, commandes, paiements, expéditions, retours, avis, codes promo)
-et un visuel par produit (public/assets/products/<slug>.jpg).
+et une vraie photo par produit, cherchée sur Pexels (public/assets/products/<slug>.jpg).
 
     python generator/generate_data.py --dry-run              génère et contrôle, sans rien écrire
     python generator/generate_data.py --yes                  vide puis remplit la base de config/config.php
     python generator/generate_data.py --profile small --yes  petit volume (démo)
 
-Voir docs/DATA_GENERATOR.md. Prérequis : Python 3.10+, PyMySQL et Pillow (pip install -r generator/requirements.txt),
+Voir docs/DATA_GENERATOR.md. Prérequis : Python 3.10+, PyMySQL (pip install -r generator/requirements.txt),
 PHP (lecture de config/config.php et contrôle final), données de référence chargées.
 """
 from __future__ import annotations
@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ultra_data import database, validate  # noqa: E402
 from ultra_data.catalog import build_catalog  # noqa: E402
 from ultra_data.export import to_tables, unusable_password_hash  # noqa: E402
+from ultra_data.photos import Pexels, write_photos  # noqa: E402
 from ultra_data.rules import multiply, to_cents  # noqa: E402
 from ultra_data.settings import APP_ROOT, PROFILES, find_php, load_app_config  # noqa: E402
 from ultra_data.simulation import Simulation  # noqa: E402
@@ -48,9 +49,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--yes", action="store_true",
                         help="confirm: DELETE customers (except admins), catalogue, coupons, orders and after-sales")
     parser.add_argument("--no-check", action="store_true", help="skip php scripts/check_integrity.php at the end")
-    parser.add_argument("--images-dir", help="where to write the product visuals <slug>.jpg "
+    parser.add_argument("--images-dir", help="where to write the product photos <slug>.jpg "
                                              "(default: public/assets/products)")
-    parser.add_argument("--no-images", action="store_true", help="do not draw the product visuals")
+    parser.add_argument("--no-images", action="store_true",
+                        help="leave the product photos folder untouched (no Pexels request)")
     return parser.parse_args(argv)
 
 
@@ -146,12 +148,19 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Written to '{db_name}' in {clock.perf_counter() - started:.1f}s.")
 
     if not args.no_images:
-        # Import ici : Pillow n'est nécessaire que pour les visuels
-        from ultra_data.images import write_images
         directory = Path(args.images_dir) if args.images_dir else APP_ROOT / "public" / "assets" / "products"
-        drawn = clock.perf_counter()
-        count = write_images(products, directory)
-        print(f"Product visuals: {count} written to {directory} in {clock.perf_counter() - drawn:.1f}s.")
+        fetched = clock.perf_counter()
+        client = Pexels(app.pexels_key, APP_ROOT / "generator" / ".cache" / "pexels") if app.pexels_key else None
+        stats = write_photos(products, directory, client)
+        found = len(products) - len(stats.missing)
+        print(f"Product photos: {found}/{len(products)} written to {directory} in {clock.perf_counter() - fetched:.1f}s "
+              f"(Pexels: {stats.searches} searches, {stats.downloads} downloads; cache: {stats.cached_searches} "
+              f"searches, {stats.cached_photos} photos).")
+        if client is None:
+            print("No Pexels API key (pexels.api_key in config/config.php or PEXELS_API_KEY): products show the "
+                  "interface placeholder. See docs/DATA_GENERATOR.md.")
+        elif stats.stopped:
+            print(f"Photos stopped early: {stats.stopped}")
 
     if args.no_check:
         return 0
