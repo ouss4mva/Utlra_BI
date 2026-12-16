@@ -19,7 +19,7 @@ docker compose up -d --build
 docker compose exec app php scripts/create_admin.php
 ```
 
-- Le site est sur http://localhost:8080.
+- Le site est sur http://localhost:8090.
 - Au premier démarrage, la base est créée automatiquement : schéma `bd.sql`, puis données de référence. Cela prend environ 30 secondes, et le site attend que la base soit prête.
 - Le premier `--build` dure quelques minutes (téléchargement des images, `npm ci`, compilation du frontend). Les suivants utilisent le cache.
 
@@ -35,14 +35,17 @@ docker compose run --rm generator --profile small --yes
 
 | Service | Image | Rôle | Accès |
 |---|---|---|---|
-| `app` | construite (`Dockerfile`, étape `app`) | PHP 8.2 + Apache, frontend compilé. Racine web : `public/`. | http://localhost:8080 |
-| `db` | `mariadb:10.11` | Base `ultra_oltp`, en UTC et en utf8mb4. Compte de l'application : `ultra`, qui n'a de droits que sur `ultra_oltp`. | `127.0.0.1:3307` (pour un client SQL ou Pentaho) |
+| `app` | construite (`Dockerfile`, étape `app`) | PHP 8.2 + Apache, frontend compilé. Racine web : `public/`. | http://localhost:8090 |
+| `db` | `mariadb:10.11` | Base `ultra_oltp`, en UTC et en utf8mb4. Compte de l'application : `ultra`, qui n'a de droits que sur `ultra_oltp`. | `localhost:3308` (pour un client SQL ou Pentaho) |
 | `generator` | construite (étape `generator`) | Le générateur Python, avec PHP pour la lecture de la configuration et le contrôle final. Profil `tools`. | `docker compose run --rm generator …` |
-| `phpmyadmin` | `phpmyadmin:5.2` | Consultation de la base. Profil `tools`. | http://localhost:8081 (compte `ultra` ou `root`) |
+| `phpmyadmin` | `phpmyadmin:5.2` | Consultation de la base. Profil `tools`. | http://localhost:8091 (compte `ultra` ou `root`) |
 
 Lancer phpMyAdmin : `docker compose --profile tools up -d phpmyadmin`.
 
-**Ports.** Tous les ports sont publiés sur `127.0.0.1` seulement : rien n'est visible depuis le réseau. Les numéros se changent dans `.env` (`APP_PORT`, `DB_PORT`, `PMA_PORT`). La base utilise le port 3307 pour ne pas gêner le MySQL de XAMPP, sur 3306.
+**Ports.**
+- Tous les ports sont publiés sur `localhost` seulement, en IPv4 (`127.0.0.1`) et en IPv6 (`::1`) : le navigateur peut résoudre « localhost » vers l'une ou l'autre adresse. Rien n'est visible depuis le réseau.
+- Les numéros se changent dans `.env` (`APP_PORT`, `DB_PORT`, `PMA_PORT`). Les valeurs par défaut (8090, 3308, 8091) sont peu courantes, pour éviter les conflits : 8080 et 3307 sont souvent pris par un autre projet, et 3306 par le MySQL de XAMPP.
+- **Erreur « ports are not available » au démarrage** : un autre programme (souvent un autre conteneur, voir `docker ps`) utilise déjà ce port. Choisir un autre numéro dans `.env`, puis `docker compose down` et `docker compose up -d`.
 
 **Données conservées.** Deux volumes Docker gardent les données entre deux arrêts et deux reconstructions :
 - `db_data` : la base ;
@@ -56,7 +59,7 @@ Lancer phpMyAdmin : `docker compose --profile tools up -d phpmyadmin`.
 | Variable (`.env`) | Rôle |
 |---|---|
 | `MARIADB_ROOT_PASSWORD`, `ULTRA_DB_PASSWORD` | Mots de passe du compte root et du compte `ultra`. **Obligatoires.** Ils ne sont lus qu'à la création de la base : pour les changer ensuite, voir § 4 (réinitialiser). |
-| `APP_PORT`, `DB_PORT`, `PMA_PORT` | Ports sur la machine hôte (8080, 3307, 8081). |
+| `APP_PORT`, `DB_PORT`, `PMA_PORT` | Ports sur la machine hôte (8090, 3308, 8091 par défaut). |
 | `ULTRA_DEBUG` | `true` = détail des erreurs sur la page 500 (en développement seulement). |
 | `ULTRA_APP_URL` | URL de base ; vide = détection automatique. |
 | `ULTRA_DEMO_PAYMENTS` | Liste *Simulation result* sur la page de commande (`true` par défaut). |
@@ -80,11 +83,12 @@ Après une modification de `.env` : `docker compose up -d`, qui recrée les cont
 | Contrôles | `docker compose exec app php scripts/check.php` et `php scripts/check_integrity.php` |
 | Console SQL | `docker compose exec db mariadb -u ultra -p ultra_oltp` |
 | Après une modification du code ou du frontend | `docker compose up -d --build` |
+| **Site vide** (aucun produit) | La base Docker ne contient au départ que les données de référence : lancer `docker compose run --rm generator --yes` (historique complet) ou `docker compose exec app php scripts/seed_demo_catalog.php` (12 produits). |
 | Arrêter (données conservées) | `docker compose down` |
 | **Réinitialiser** (efface la base et `storage/`) | `docker compose down -v`, puis `docker compose up -d --build` |
 | Catalogue de démonstration | `docker compose exec app php scripts/seed_demo_catalog.php` |
 
-**Pentaho et outils SQL externes.** Se connecter à `localhost:3307`, base `ultra_oltp`, avec le compte `ultra` ou `root` et les mots de passe de `.env`.
+**Pentaho et outils SQL externes.** Se connecter à `localhost:3308`, base `ultra_oltp`, avec le compte `ultra` ou `root` et les mots de passe de `.env`.
 
 ## 5. Fichiers
 
