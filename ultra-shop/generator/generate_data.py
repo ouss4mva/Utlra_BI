@@ -1,12 +1,13 @@
 """
 Générateur de données d'Ultra Shop : remplit ultra_oltp avec un historique cohérent
-(catalogue, clients, commandes, paiements, expéditions, retours, avis, codes promo).
+(catalogue, clients, commandes, paiements, expéditions, retours, avis, codes promo)
+et un visuel par produit (public/assets/products/<slug>.jpg).
 
     python generator/generate_data.py --dry-run              génère et contrôle, sans rien écrire
     python generator/generate_data.py --yes                  vide puis remplit la base de config/config.php
     python generator/generate_data.py --profile small --yes  petit volume (démo)
 
-Voir docs/DATA_GENERATOR.md. Prérequis : Python 3.10+, PyMySQL (pip install -r generator/requirements.txt),
+Voir docs/DATA_GENERATOR.md. Prérequis : Python 3.10+, PyMySQL et Pillow (pip install -r generator/requirements.txt),
 PHP (lecture de config/config.php et contrôle final), données de référence chargées.
 """
 from __future__ import annotations
@@ -47,6 +48,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--yes", action="store_true",
                         help="confirm: DELETE customers (except admins), catalogue, coupons, orders and after-sales")
     parser.add_argument("--no-check", action="store_true", help="skip php scripts/check_integrity.php at the end")
+    parser.add_argument("--images-dir", help="where to write the product visuals <slug>.jpg "
+                                             "(default: public/assets/products)")
+    parser.add_argument("--no-images", action="store_true", help="do not draw the product visuals")
     return parser.parse_args(argv)
 
 
@@ -140,6 +144,14 @@ def main(argv: list[str] | None = None) -> int:
     database.insert_all(connection, tables, wipe=True)
     connection.close()
     print(f"Written to '{db_name}' in {clock.perf_counter() - started:.1f}s.")
+
+    if not args.no_images:
+        # Import ici : Pillow n'est nécessaire que pour les visuels
+        from ultra_data.images import write_images
+        directory = Path(args.images_dir) if args.images_dir else APP_ROOT / "public" / "assets" / "products"
+        drawn = clock.perf_counter()
+        count = write_images(products, directory)
+        print(f"Product visuals: {count} written to {directory} in {clock.perf_counter() - drawn:.1f}s.")
 
     if args.no_check:
         return 0

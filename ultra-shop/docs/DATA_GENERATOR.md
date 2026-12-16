@@ -6,7 +6,7 @@ Le générateur ne modifie pas le schéma (`bd.sql`) et n'ajoute aucune donnée 
 
 ## 1. Prérequis
 
-- Python 3.10 ou plus récent, et PyMySQL :
+- Python 3.10 ou plus récent, avec PyMySQL et Pillow (dessin des visuels) :
   ```
   pip install -r generator/requirements.txt
   ```
@@ -38,6 +38,8 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `--dry-run` | Génère et contrôle sans rien écrire. |
 | `--yes` | Confirme la suppression des données existantes, puis écrit. |
 | `--no-check` | Ne lance pas `scripts/check_integrity.php` à la fin. |
+| `--images-dir DOSSIER` | Où écrire les visuels des produits. Par défaut : `public/assets/products`. |
+| `--no-images` | Ne dessine pas les visuels (écriture plus rapide). |
 
 | Profil | Clients | Commandes | Produits par collection | Durée mesurée* |
 |---|---|---|---|---|
@@ -75,6 +77,7 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `shipments` | Transporteur selon le pays, numéro de suivi, dates d'expédition et de livraison. |
 | `returns` | Demandes de retour, avec le motif, la quantité, le statut et le remboursement. |
 | `reviews` | Avis après livraison, au plus un par client et par produit. Certains sont modifiés plus tard. |
+| Visuels (fichiers) | Une image par produit : `public/assets/products/<slug>.jpg` (voir ci-dessous). |
 
 **Simulation.** Les données viennent d'une simulation à événements, jour après jour, qui joue les mêmes transitions que l'application.
 
@@ -91,6 +94,16 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
   - Les demandes de retour arrivent dans la fenêtre de 30 jours. Le stock est remis à la réception, sauf pour le motif `defect`.
   - Les avis sont écrits après la livraison.
 - **Stock.** Il baisse à la commande et remonte à l'annulation. Quand une variante est en rupture, l'admin la réassortit 5 à 14 jours plus tard, sauf si le produit est démarqué ou en fin de série. Un client qui ne trouve pas sa taille choisit un autre coloris ou un autre article ; s'il ne trouve rien, la vente est perdue.
+
+**Visuels des produits.** Après l'écriture en base, le générateur dessine une image par produit avec Pillow (`generator/ultra_data/images.py`).
+- **Style :** packshot « à plat », en 800 × 1000 px (le ratio 4:5 des fiches), sur fond papier avec une ombre douce.
+- **Silhouette :** elle dépend de l'article et du modèle, tiré du nom. Par exemple : jean slim, large ou bootcut ; trench ceinturé, parka à capuche, manteau croisé ; t-shirt marinière ou débardeur ; sneaker basse ou montante ; tote, sac à dos ou banane ; bonnet, casquette ou bob. Les articles enfants sont un peu plus petits.
+- **Détails :** surpiqûres cuivrées des jeans, boutons, poches à rabat, bords-côtes, carreaux de la flanelle…
+- **Couleur :** c'est le premier coloris du produit, avec les mêmes teintes que les pastilles de l'interface (`frontend/src/utils/colors.js`).
+- **Emplacement :** les fichiers sont écrits dans `public/assets/products/<slug>.jpg`, l'emplacement que l'interface cherche déjà. Ils s'affichent donc sous XAMPP (sous-dossier) comme sous Docker, sans renseigner `products.image_url`, qui reste libre pour une vraie photo.
+- **Durée :** environ 0,6 s par image, soit un peu plus d'une minute pour le profil moyen. `--no-images` permet de s'en passer.
+- **Reproductibilité :** même produit, même image. Le dessin a son propre tirage aléatoire et ne change pas les données en base.
+- **Nettoyage :** les images du lancement précédent, listées dans `public/assets/products/.generated-images`, sont supprimées avant d'écrire les nouvelles. Une photo déposée à la main n'est jamais touchée, sauf si elle porte le slug d'un produit généré.
 
 ## 4. Tendances intégrées pour l'analyse BI
 
@@ -152,3 +165,4 @@ python -m unittest discover -s generator/tests
 - **Paiements.** Ni identifiant de transaction ni capture PayPal ne sont stockés, comme dans l'application.
 - **Paniers abandonnés.** Ils ne sont pas enregistrés, car il n'y a pas de table pour eux. Seules les commandes passées existent.
 - **Statuts d'expédition.** `preparing` et `lost` ne sont pas utilisés, comme dans les écrans.
+- **Visuels.** Ce sont des illustrations, pas des photos, et il y en a une seule par produit (le schéma ne prévoit pas d'image par coloris) : elle montre le premier coloris. Les visuels sont ignorés par git, car ils sont régénérés à chaque lancement.

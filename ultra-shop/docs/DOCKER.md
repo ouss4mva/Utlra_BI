@@ -47,9 +47,10 @@ Lancer phpMyAdmin : `docker compose --profile tools up -d phpmyadmin`.
 - Les numéros se changent dans `.env` (`APP_PORT`, `DB_PORT`, `PMA_PORT`). Les valeurs par défaut (8090, 3308, 8091) sont peu courantes, pour éviter les conflits : 8080 et 3307 sont souvent pris par un autre projet, et 3306 par le MySQL de XAMPP.
 - **Erreur « ports are not available » au démarrage** : un autre programme (souvent un autre conteneur, voir `docker ps`) utilise déjà ce port. Choisir un autre numéro dans `.env`, puis `docker compose down` et `docker compose up -d`.
 
-**Données conservées.** Deux volumes Docker gardent les données entre deux arrêts et deux reconstructions :
+**Données conservées.** Trois volumes Docker gardent les données entre deux arrêts et deux reconstructions :
 - `db_data` : la base ;
-- `app_storage` : `storage/`, c'est-à-dire les journaux, le journal d'audit et les compteurs de tentatives de connexion.
+- `app_storage` : `storage/`, c'est-à-dire les journaux, le journal d'audit et les compteurs de tentatives de connexion ;
+- `product_images` : `public/assets/products`, c'est-à-dire les visuels des produits. Le générateur les écrit et le site les sert.
 
 ## 3. Configuration
 
@@ -85,7 +86,7 @@ Après une modification de `.env` : `docker compose up -d`, qui recrée les cont
 | Après une modification du code ou du frontend | `docker compose up -d --build` |
 | **Site vide** (aucun produit) | La base Docker ne contient au départ que les données de référence : lancer `docker compose run --rm generator --yes` (historique complet) ou `docker compose exec app php scripts/seed_demo_catalog.php` (12 produits). |
 | Arrêter (données conservées) | `docker compose down` |
-| **Réinitialiser** (efface la base et `storage/`) | `docker compose down -v`, puis `docker compose up -d --build` |
+| **Réinitialiser** (efface la base, `storage/` et les visuels) | `docker compose down -v`, puis `docker compose up -d --build` |
 | Catalogue de démonstration | `docker compose exec app php scripts/seed_demo_catalog.php` |
 
 **Pentaho et outils SQL externes.** Se connecter à `localhost:3308`, base `ultra_oltp`, avec le compte `ultra` ou `root` et les mots de passe de `.env`.
@@ -94,7 +95,7 @@ Après une modification de `.env` : `docker compose up -d`, qui recrée les cont
 
 | Fichier | Rôle |
 |---|---|
-| `Dockerfile` | Trois étapes :<ul><li>`frontend` (Node 22) compile React ;</li><li>`app` (PHP 8.2 + Apache) est l'image du site, avec un contrôle de santé sur `/api/v1/health` ;</li><li>`generator` ajoute Python 3.11 et PyMySQL à l'image du site.</li></ul> |
+| `Dockerfile` | Trois étapes :<ul><li>`frontend` (Node 22) compile React ;</li><li>`app` (PHP 8.2 + Apache) est l'image du site, avec un contrôle de santé sur `/api/v1/health` ;</li><li>`generator` ajoute Python 3.11, PyMySQL et Pillow à l'image du site.</li></ul> |
 | `docker-compose.yml` | Les quatre services, les volumes, les ports, l'initialisation de la base et les contrôles de santé. |
 | `.env.example` | Modèle de `.env`, sans valeur réelle. |
 | `.dockerignore` | Ce qui n'entre jamais dans l'image : secrets, `node_modules`, fichiers compilés, journaux. |
