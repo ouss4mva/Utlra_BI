@@ -54,11 +54,19 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
    - La saisie du mot de passe est masquée quand la console le permet : PowerShell `Read-Host` sous Windows (cmd ou PowerShell), `stty` sous Linux/macOS. Sinon, par exemple dans Git Bash (mintty) ou avec une entrée redirigée, elle reste visible.
    - Un e-mail déjà utilisé est refusé. Aucun mot de passe par défaut n'existe.
    - Une fois connecté avec ce compte, le lien **Admin** apparaît dans l'en-tête (espace `/admin`).
-8. **Catalogue de démonstration** (facultatif, en attendant le générateur de données) :
-   ```
-   C:\xampp\php\php.exe scripts\seed_demo_catalog.php            # 12 produits demo-, rejouable
-   C:\xampp\php\php.exe scripts\seed_demo_catalog.php --purge    # les retire (sauf s'ils sont déjà commandés ou notés)
-   ```
+8. **Données** (facultatif) :
+   - **Historique de ventes complet** (catalogue, clients, commandes, retours, avis, de février 2025 à aujourd'hui), pour l'ETL. Ce script vide d'abord les données existantes, sauf les administrateurs et les données de référence :
+     ```
+     pip install -r generator\requirements.txt
+     python generator\generate_data.py --dry-run    # génère et contrôle, n'écrit rien
+     python generator\generate_data.py --yes        # vide puis remplit ultra_oltp (~15 000 commandes)
+     ```
+     Options, contenu et règles : [docs/DATA_GENERATOR.md](docs/DATA_GENERATOR.md).
+   - **Catalogue de démonstration** (12 produits `demo-`, utilisés par `DEMO_SCENARIO.md`). À relancer après le générateur, qui les efface :
+     ```
+     C:\xampp\php\php.exe scripts\seed_demo_catalog.php            # rejouable
+     C:\xampp\php\php.exe scripts\seed_demo_catalog.php --purge    # les retire (sauf s'ils sont déjà commandés ou notés)
+     ```
 9. **Ouvrir** http://localhost/ultra-shop/
    - Le `.htaccess` racine redirige vers `public/`.
    - http://localhost/ultra-shop/public/ fonctionne aussi.
@@ -135,6 +143,11 @@ php tests/run.php
 ```
 Le script affiche `N/N tests passed` et se termine avec le code 1 si un test échoue.
 
+Tests du générateur de données (règles reprises de l'application, en Python) :
+```
+python -m unittest discover -s generator/tests
+```
+
 Commandes :
 ```
 php scripts/test_oversell.php      # deux processus achètent le dernier article : une seule commande réussit
@@ -193,4 +206,5 @@ L'interface ne propose que les actions possibles ; l'API refait tous les contrô
 - `admin_id` 0 dans le journal d'audit = action d'un script en ligne de commande.
 - **Visuels produits** : les produits n'ont pas de photo. L'interface affiche un visuel de remplacement teinté par le coloris. Une photo déposée en `public/assets/products/<slug>.jpg` le remplace sans modifier le code.
 - **Tri des tableaux d'administration** : il porte sur la page affichée (20 lignes pour les produits, commandes et retours), pas sur l'ensemble des résultats : l'API d'administration ne propose pas de paramètre de tri. Les coupons et collections, listés en entier, sont triés en totalité.
+- **Générateur de données** : les clients générés ne peuvent pas se connecter (mot de passe inutilisable) ; il efface le catalogue de démonstration (voir [docs/DATA_GENERATOR.md](docs/DATA_GENERATOR.md), § 6).
 - **Polices des pages d'erreur PHP** : copiées dans `public/assets/fonts/`, car ces pages n'utilisent pas Vite. Pour changer de police, il faut aussi les remplacer là (voir `docs/DESIGN_SYSTEM.md`, § 8).

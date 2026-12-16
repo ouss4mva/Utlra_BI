@@ -61,9 +61,10 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour 
 | `storage/throttle/` | Compteurs d'échecs (connexion : un fichier par couple e-mail + IP ; changement de mot de passe : un par client), ignorés par git. |
 | `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`, `checkout_scenario.md`, `account_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
+| `generator/` | Générateur de données en Python (`generate_data.py`, paquet `ultra_data/`, tests) : historique de ventes cohérent pour l'ETL. Voir `docs/DATA_GENERATOR.md`. |
 | `docs/` | Documentation. |
 
-Les dossiers `app/`, `config/`, `database/`, `frontend/`, `routes/`, `scripts/`, `storage/` et `tests/` contiennent un `.htaccess` `Require all denied` :
+Les dossiers `app/`, `config/`, `database/`, `frontend/`, `generator/`, `routes/`, `scripts/`, `storage/` et `tests/` contiennent un `.htaccess` `Require all denied` :
 même si le projet est copié tel quel dans `htdocs`, ils ne sont jamais servis.
 
 ### Classes du noyau (`app/Core`)
