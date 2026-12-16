@@ -16,6 +16,8 @@ Le générateur ne modifie pas le schéma (`bd.sql`) et n'ajoute aucune donnée 
 
 ## 2. Utilisation
 
+Avec Docker, rien à installer : `docker compose run --rm generator --yes` (mêmes options ; voir [DOCKER.md](DOCKER.md)).
+
 Depuis le dossier `ultra-shop` :
 
 ```

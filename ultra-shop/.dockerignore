@@ -1,0 +1,19 @@
+# Contexte de construction de l'image : rien de secret, rien de régénéré
+.env
+config/config.php
+storage/logs/*
+!storage/logs/.gitkeep
+storage/throttle/*
+!storage/throttle/.gitkeep
+
+# Régénérés pendant la construction
+**/node_modules
+public/build
+
+# Inutiles dans l'image
+docs
+**/__pycache__
+**/*.pyc
+.git
+.vscode
+.idea
