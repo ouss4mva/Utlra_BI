@@ -1,6 +1,6 @@
 # Architecture d'Ultra Shop
 
-Application e-commerce de la marque fictive **Ultra** (5 pays, EUR / GBP / USD).
+Application e-commerce de la marque fictive **Ultra** (6 pays dont le Maroc, EUR / GBP / USD / MAD).
 Ses données (base `ultra_oltp`) alimentent ensuite l'entrepôt de données via l'ETL Pentaho.
 
 - **Backend** : PHP 8.1+, PDO, MVC maison sans framework ni Composer. Il ne sert que deux choses : l'API JSON `/api/v1` et une coquille HTML unique.
@@ -398,7 +398,7 @@ Un client connecté ajoute une requête (son profil, `Auth::user()`). Aucune req
 | `Price::forProducts(array $productIds, string $currency)` | une requête ; `product_id => centimes` (produit absent = pas de prix) |
 | `Price::set(int $productId, string $currency, int $cents)` | crée ou remplace un prix |
 
-**Données de démonstration.** `scripts/seed_demo_catalog.php` crée 12 produits `demo-` en passant uniquement par les Models (une transaction par produit) : 8 sous-catégories, 4 collections, tailles XS à XL (S à XXL pour les vestes), 2 à 3 coloris, prix EUR / GBP / USD, une veste entièrement en rupture, un manteau en stock faible, et quelques tailles en rupture ailleurs. `--purge` supprime prix, variantes et produits `demo-`, sauf ceux qui ont une ligne de commande ou un avis (clé étrangère sans cascade).
+**Données de démonstration.** `scripts/seed_demo_catalog.php` crée 12 produits `demo-` en passant uniquement par les Models (une transaction par produit) : 8 sous-catégories, 4 collections, tailles XS à XL (S à XXL pour les vestes), 2 à 3 coloris, prix EUR / GBP / USD / MAD, une veste entièrement en rupture, un manteau en stock faible, et quelques tailles en rupture ailleurs. `--purge` supprime prix, variantes et produits `demo-`, sauf ceux qui ont une ligne de commande ou un avis (clé étrangère sans cascade).
 
 ## 11. Panier, codes promo, livraison
 
@@ -516,7 +516,7 @@ Les services de commande ne lisent jamais la session ni `$_SERVER`. Ils sont app
 - Invariant : `total_amount = Σ(quantity × unit_price − discount_amount) + shipping_fee` et `payments.amount = total_amount`.
 
 **`placeOrder` : une seule transaction (`Database::transaction`).**
-1. Validation : adresse ≤ 255, code postal ≤ 20 (lettres, chiffres, espace, tiret), pays connu, ville du pays, moyen parmi `card`, `paypal`, `bank_transfer`, `cash_on_delivery`, `expected_total` entier.
+1. Validation : adresse ≤ 255, code postal ≤ 20 (lettres, chiffres, espace, tiret), pays connu, ville du pays, moyen parmi `card`, `paypal`, `bank_transfer`, `cash_on_delivery` et possible dans la devise du pays (`Payment::methodsFor` : pas de PayPal hors EUR / GBP / USD, ni de carte si PayPal est configuré, puisqu'elle passe par lui), `expected_total` entier. L'estimation renvoie la liste `payment_methods` ; la page de commande n'affiche que ceux-là. Un pays sans frais de port dans `config/config.php` est refusé (422).
 2. `ProductVariant::lockForUpdate(ids)` : `SELECT … FROM product_variants … ORDER BY variant_id FOR UPDATE`. Seule cette table est verrouillée, toujours dans l'ordre croissant de `variant_id` : deux commandes prennent leurs verrous dans le même ordre, donc pas de verrou mortel. Variante inactive ou stock insuffisant → 409, avec un message qui nomme l'article (« Not enough stock for X (Black, S): only 2 left. »).
 3. Code promo relu et verrouillé (`Coupon::lockById`, `FOR UPDATE`), revalidé par `CouponService::evaluate` (dates, actif, `max_uses`) → 409 s'il ne vaut plus rien.
 4. Remise répartie, frais, total. Si le total diffère de `expected_total` (le montant que le client a vu) ou de la devise attendue → 409 « Prices have changed », rien n'est créé, le client reconfirme.
@@ -715,7 +715,7 @@ Les services reçoivent l'identifiant de l'admin en paramètre (`$adminId`), jam
 `refund_amount` est fixé à la demande du client et n'est jamais modifié ; `payments.status` n'est pas touché par un retour.
 
 **Catalogue : `AdminCatalogService`.**
-- Prix saisis en texte (`"49.90"`, point, 2 décimales au plus, > 0) via `Money::parsePositive` ; un nombre flottant JSON est refusé. Les **3 devises** sont obligatoires.
+- Prix saisis en texte (`"49.90"`, point, 2 décimales au plus, > 0) via `Money::parsePositive` ; un nombre flottant JSON est refusé. Les **4 devises** (EUR, GBP, USD, MAD) sont obligatoires.
 - `slug` généré une fois depuis le nom (`Slug::unique`), **jamais modifié** ensuite.
 - `image_url` : `http(s)://hôte/…` ou chemin `/…` ; `javascript:`, `data:`, espaces, guillemets et `< >` refusés.
 - Un produit est créé **inactif**. Il ne s'active qu'avec ses 3 prix et au moins une variante active (`activationProblems`). Désactiver la dernière variante d'un produit actif est permis mais signalé.

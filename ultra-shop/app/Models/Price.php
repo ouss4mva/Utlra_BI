@@ -12,7 +12,7 @@ use App\Core\Money;
 final class Price extends Model
 {
     /** Devises vendues : un produit actif a un prix dans chacune */
-    public const CURRENCIES = ['EUR', 'GBP', 'USD'];
+    public const CURRENCIES = ['EUR', 'GBP', 'USD', 'MAD'];
 
     /**
      * Prix d'un produit dans toutes ses devises.

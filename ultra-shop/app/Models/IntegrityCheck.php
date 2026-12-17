@@ -72,11 +72,11 @@ final class IntegrityCheck extends Model
         'coupons.times_used differs from its non-cancelled orders' => "
             SELECT COUNT(*) FROM coupons c
              WHERE c.times_used <> (SELECT COUNT(*) FROM orders o WHERE o.coupon_id = c.coupon_id AND o.status <> 'cancelled')",
-        'Active product without its 3 prices (EUR, GBP, USD)' => "
+        'Active product without its 4 prices (EUR, GBP, USD, MAD)' => "
             SELECT COUNT(*) FROM products p
              WHERE p.is_active = 1
                AND (SELECT COUNT(*) FROM product_prices pp
-                     WHERE pp.product_id = p.product_id AND pp.currency_code IN ('EUR', 'GBP', 'USD') AND pp.price > 0) < 3",
+                     WHERE pp.product_id = p.product_id AND pp.currency_code IN ('EUR', 'GBP', 'USD', 'MAD') AND pp.price > 0) < 4",
         "Received or refunded return on an order that is not delivered" => "
             SELECT COUNT(*) FROM returns r
               JOIN order_items oi ON oi.order_item_id = r.order_item_id

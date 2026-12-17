@@ -45,11 +45,12 @@ return [
             'ES' => ['fee' => 590, 'currency' => 'EUR'],
             'GB' => ['fee' => 499, 'currency' => 'GBP'],
             'US' => ['fee' => 799, 'currency' => 'USD'],
+            'MA' => ['fee' => 4900, 'currency' => 'MAD'],
         ],
         // Livraison offerte à partir de ce sous-total après remise (centimes, par devise)
-        'free_from' => ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000],
+        'free_from' => ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000, 'MAD' => 65000],
         // Transporteurs proposés à l'admin lors de l'expédition
-        'carriers' => ['Colissimo', 'DHL', 'UPS', 'Royal Mail', 'FedEx'],
+        'carriers' => ['Colissimo', 'DHL', 'UPS', 'Royal Mail', 'FedEx', 'Amana'],
     ],
 
     'returns' => [

@@ -227,14 +227,15 @@ def fx_paths(rng: random.Random, currencies: list[dict], start: date, end: date)
 
 LOCAL_HOURS = [1, 0.6, 0.4, 0.3, 0.3, 0.4, 0.8, 1.5, 2.2, 2.6, 2.8, 3.0,
                3.3, 3.2, 3.0, 3.0, 3.2, 3.6, 4.2, 4.8, 5.2, 4.8, 3.6, 2.2]
-UTC_OFFSET = {"FR": 1, "DE": 1, "ES": 1, "GB": 0, "US": -5}
+UTC_OFFSET = {"FR": 1, "DE": 1, "ES": 1, "GB": 0, "US": -5, "MA": 1}
 CITY_OFFSET = {"Chicago": -6, "Los Angeles": -8}
+NO_SUMMER_TIME = {"MA"}  # le Maroc reste à UTC+1 toute l'année (sauf pendant le ramadan, ignoré ici)
 
 
 def utc_offset(iso: str, city: str, day: date) -> int:
     """Décalage approximatif de l'heure locale (heure d'été d'avril à octobre)."""
     base = CITY_OFFSET.get(city, UTC_OFFSET.get(iso, 0))
-    return base + (1 if 4 <= day.month <= 10 else 0)
+    return base + (1 if 4 <= day.month <= 10 and iso not in NO_SUMMER_TIME else 0)
 
 
 def local_time(rng: random.Random, day: date, iso: str, city: str) -> datetime:

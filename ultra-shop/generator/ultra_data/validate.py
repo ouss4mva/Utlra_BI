@@ -130,6 +130,8 @@ def check(tables: dict[str, list[dict]], reference: dict, app, end: datetime) ->
     for r in T["payments"]:
         c("check: paid_at only when paid or refunded", r["paid_at"] is None or r["status"] in ("paid", "refunded"))
         c("rule: paid or refunded payment has paid_at", r["status"] not in ("paid", "refunded") or r["paid_at"] is not None)
+        c("rule: no PayPal outside its currencies (EUR, GBP, USD)",
+          r["method"] != "paypal" or orders[r["order_id"]]["currency_code"] in ("EUR", "GBP", "USD"))
     for r in T["shipments"]:
         c("fk: shipment order unknown", r["order_id"] in orders)
         c("check: delivered_at >= shipped_at", r["delivered_at"] is None or (
@@ -186,8 +188,8 @@ def check(tables: dict[str, list[dict]], reference: dict, app, end: datetime) ->
     for cp in T["coupons"]:
         c("coupons.times_used differs from its non-cancelled orders", cp["times_used"] == used[cp["coupon_id"]])
     for p in T["products"]:
-        c("Active product without its 3 prices (EUR, GBP, USD)",
-          not p["is_active"] or all(prices[p["product_id"]].get(k, 0) > 0 for k in ("EUR", "GBP", "USD")))
+        c("Active product without its 4 prices (EUR, GBP, USD, MAD)",
+          not p["is_active"] or all(prices[p["product_id"]].get(k, 0) > 0 for k in ("EUR", "GBP", "USD", "MAD")))
     received = defaultdict(list)  # (client, produit) -> dates de livraison
     for o in T["orders"]:
         if o["status"] == "delivered":

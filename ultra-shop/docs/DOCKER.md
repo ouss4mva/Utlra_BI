@@ -84,6 +84,7 @@ Après une modification de `.env` : `docker compose up -d`, qui recrée les cont
 | Console SQL | `docker compose exec db mariadb -u ultra -p ultra_oltp` |
 | Après une modification du code ou du frontend | `docker compose up -d --build` |
 | **Site vide** (aucun produit) | La base Docker ne contient au départ que les données de référence : lancer `docker compose run --rm generator --yes` (historique complet) ou `docker compose exec app php scripts/seed_demo_catalog.php` (12 produits). |
+| **Base créée avant l'ajout du Maroc** | Les données de référence ne sont chargées qu'à la création du volume `db_data`. Les recharger (rejouable), puis régénérer les données pour avoir les prix en MAD :<br>`docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" ultra_oltp' < database/ultra_reference_data.sql`<br>`docker compose run --rm generator --yes` |
 | Arrêter (données conservées) | `docker compose down` |
 | **Réinitialiser** (efface la base et `storage/`) | `docker compose down -v`, puis `docker compose up -d --build` |
 | Catalogue de démonstration | `docker compose exec app php scripts/seed_demo_catalog.php` |
