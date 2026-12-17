@@ -18,11 +18,11 @@ Prérequis : XAMPP (ou PHP 8.1+ et MySQL) et **Node.js 20.19+** avec npm, unique
 Tout le projet (site PHP + Apache, MariaDB, et sur demande phpMyAdmin et le générateur de données) démarre sans rien installer d'autre que Docker. Depuis le dossier `ultra-shop` :
 ```
 copy .env.example .env                                  # puis renseigner les deux mots de passe
-docker compose up -d --build                            # site sur http://localhost:8080
+docker compose up -d --build                            # site sur http://localhost:8090
 docker compose exec app php scripts/create_admin.php    # administrateur
-docker compose run --rm generator --yes                 # facultatif : historique de ventes
+docker compose run --rm generator --yes                 # données : sans cette étape, la boutique est vide
 ```
-La base est créée au premier démarrage (`bd.sql` puis les données de référence) et conservée dans un volume. Services, variables, commandes utiles et accès pour Pentaho (`localhost:3307`) : [docs/DOCKER.md](docs/DOCKER.md).
+La base est créée au premier démarrage (`bd.sql` puis les données de référence) et conservée dans un volume. Services, variables, commandes utiles et accès pour Pentaho (`localhost:3308`) : [docs/DOCKER.md](docs/DOCKER.md).
 
 ## Installation sous XAMPP / WAMP
 
