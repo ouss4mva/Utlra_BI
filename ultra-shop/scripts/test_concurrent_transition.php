@@ -65,7 +65,7 @@ $productId = $products->create([
     'category_id' => $category['id'], 'collection_id' => $collection['id'], 'name' => 'Ship Race Tee',
     'slug' => "ship-race-test-{$tag}", 'gender' => 'unisex', 'unit_cost_eur' => 500,
 ]);
-foreach (['EUR' => 4999, 'GBP' => 4299, 'USD' => 5499] as $currency => $cents) {
+foreach (['EUR' => 4999, 'GBP' => 4299, 'USD' => 5499, 'MAD' => 54900] as $currency => $cents) {
     $prices->set($productId, $currency, $cents);
 }
 $variantId = $variants->create($productId, 'SHIPRACE-' . strtoupper(str_replace('-', '', $tag)), 'M', 'Black', 5);

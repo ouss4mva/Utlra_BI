@@ -20,6 +20,7 @@ use App\Core\Money;
 use App\Core\Slug;
 use App\Core\ValidationException;
 use App\Models\Coupon;
+use App\Models\Payment;
 use App\Models\Review;
 use App\Services\AdminCatalogService;
 use App\Services\AdminOrderService;
@@ -145,7 +146,7 @@ $config = require dirname(__DIR__) . '/config/config.example.php';
 $shipping = new ShippingService($config['shipping']);
 $expected = [
     'FR' => ['EUR', 490, 6000], 'DE' => ['EUR', 590, 6000], 'ES' => ['EUR', 590, 6000],
-    'GB' => ['GBP', 499, 5500], 'US' => ['USD', 799, 7000],
+    'GB' => ['GBP', 499, 5500], 'US' => ['USD', 799, 7000], 'MA' => ['MAD', 4900, 65000],
 ];
 foreach ($expected as $iso => [$currency, $fee, $threshold]) {
     $below = $shipping->quote($iso, $threshold - 1);
@@ -162,7 +163,14 @@ same('Shipping FR remaining from 20.00', 4000, $shipping->quote('fr', 2000)['rem
 check('Shipping unknown country', !$shipping->ships('JP'));
 throws('Shipping quote unknown country', InvalidArgumentException::class, static fn () => $shipping->quote('JP', 100));
 throws('Shipping without config', RuntimeException::class, static fn () => new ShippingService(['rates' => []]));
-same('Shipping: free-delivery thresholds by currency', ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000], $shipping->freeFrom());
+same('Shipping: free-delivery thresholds by currency', ['EUR' => 6000, 'GBP' => 5500, 'USD' => 7000, 'MAD' => 65000], $shipping->freeFrom());
+same('Shipping MA 649.99 MAD -> 49.00 MAD', 4900, $shipping->quote('MA', 64999)['fee']);
+
+// ---------------------------------------------------------------- Moyens de paiement par devise
+same('Payment methods: EUR, all', Payment::METHODS, Payment::methodsFor('EUR', true));
+same('Payment methods: MAD simulated, no PayPal', ['card', 'bank_transfer', 'cash_on_delivery'], Payment::methodsFor('MAD', false));
+same('Payment methods: MAD with PayPal, no card nor PayPal', ['bank_transfer', 'cash_on_delivery'], Payment::methodsFor('mad', true));
+same('Payment methods: USD with PayPal, all', Payment::METHODS, Payment::methodsFor('USD', true));
 same('Shipping: invalid thresholds ignored', ['EUR' => 100], (new ShippingService(['rates' => [], 'free_from' => ['eur' => 100, 'GBP' => 0, 'USD' => '7000']]))->freeFrom());
 
 // ---------------------------------------------------------------- Synthèse des avis
@@ -359,10 +367,10 @@ same('Slug unique: one duplicate -> -2', 'tee-2', Slug::unique('tee', static fn 
 
 // ---------------------------------------------------------------- Produit (admin)
 $product = ['name' => 'Linen Shirt', 'category_id' => '5', 'collection_id' => 3, 'gender' => 'men', 'unit_cost_eur' => '12.50',
-    'image_url' => 'https://cdn.example.com/a.jpg', 'prices' => ['EUR' => '49.90', 'GBP' => '42.00', 'USD' => '54']];
+    'image_url' => 'https://cdn.example.com/a.jpg', 'prices' => ['EUR' => '49.90', 'GBP' => '42.00', 'USD' => '54', 'MAD' => '549']];
 [$data, $prices] = AdminCatalogService::validateProductFields($product);
 same('Product valid: cost in cents', 1250, $data['unit_cost_eur']);
-same('Product valid: 3 prices in cents', ['EUR' => 4990, 'GBP' => 4200, 'USD' => 5400], $prices);
+same('Product valid: 4 prices in cents', ['EUR' => 4990, 'GBP' => 4200, 'USD' => 5400, 'MAD' => 54900], $prices);
 same('Product valid: ids as int', [5, 3], [$data['category_id'], $data['collection_id']]);
 $fields = static function (array $input): array {
     try {
@@ -372,9 +380,10 @@ $fields = static function (array $input): array {
         return array_keys($e->getFields());
     }
 };
-same('Product: missing GBP price refused', ['prices.GBP'], $fields(['prices' => ['EUR' => '49.90', 'USD' => '54']] + $product));
+same('Product: missing GBP price refused', ['prices.GBP'], $fields(['prices' => ['EUR' => '49.90', 'USD' => '54', 'MAD' => '549']] + $product));
+same('Product: missing MAD price refused', ['prices.MAD'], $fields(['prices' => ['EUR' => '49.90', 'GBP' => '42', 'USD' => '54']] + $product));
 same('Product: zero cost refused', ['unit_cost_eur'], $fields(['unit_cost_eur' => '0'] + $product));
-same('Product: comma price refused', ['prices.EUR'], $fields(['prices' => ['EUR' => '49,90', 'GBP' => '42', 'USD' => '54']] + $product));
+same('Product: comma price refused', ['prices.EUR'], $fields(['prices' => ['EUR' => '49,90', 'GBP' => '42', 'USD' => '54', 'MAD' => '549']] + $product));
 same('Product: unknown gender refused', ['gender'], $fields(['gender' => 'other'] + $product));
 same('Product: empty name refused', ['name'], $fields(['name' => '  '] + $product));
 check('Image: https accepted', AdminCatalogService::imageUrlError('https://cdn.example.com/img/a.jpg') === null);
@@ -384,7 +393,8 @@ foreach (['javascript:alert(1)', 'JavaScript:alert(1)', 'data:image/png;base64,A
           'img/a.jpg', 'https://x.example/a b.jpg', '/a.jpg" onerror="x', 'https:/x'] as $bad) {
     check("Image refused: {$bad}", AdminCatalogService::imageUrlError($bad) !== null);
 }
-same('Activation: complete', [], AdminCatalogService::activationProblems(['EUR' => 1, 'GBP' => 1, 'USD' => 1], 1));
+same('Activation: complete', [], AdminCatalogService::activationProblems(['EUR' => 1, 'GBP' => 1, 'USD' => 1, 'MAD' => 1], 1));
+same('Activation: missing MAD price', ['prices'], array_keys(AdminCatalogService::activationProblems(['EUR' => 1, 'GBP' => 1, 'USD' => 1], 1)));
 same('Activation: missing USD and variant', ['prices', 'variants'], array_keys(AdminCatalogService::activationProblems(['EUR' => 1, 'GBP' => 1], 0)));
 same('Stock: valid adjustment', [-3, 'damaged'], AdminCatalogService::validateStockAdjustment(['delta' => '-3', 'reason' => 'damaged']));
 throws('Stock: zero delta refused', ValidationException::class, static fn () => AdminCatalogService::validateStockAdjustment(['delta' => 0, 'reason' => 'restock']));

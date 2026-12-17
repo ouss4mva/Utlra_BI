@@ -70,12 +70,12 @@ export default function HomePage() {
                     <h2 id="editorial-title" className="editorial-title">Clothing <em>without</em> borders.</h2>
                     <p className="lead">
                         Durable essentials cut in honest fabrics — selvedge denim, merino, organic cotton —
-                        released twice a year and shipped to five countries, in your own currency.
+                        released twice a year and shipped to six countries, in your own currency.
                     </p>
                 </div>
                 <ul className="editorial-facts">
-                    <li><span className="fact-figure">5</span><span>countries delivered</span></li>
-                    <li><span className="fact-figure">3</span><span>currencies: EUR, GBP, USD</span></li>
+                    <li><span className="fact-figure">6</span><span>countries delivered</span></li>
+                    <li><span className="fact-figure">4</span><span>currencies: EUR, GBP, USD, MAD</span></li>
                     <li><span className="fact-figure">30</span><span>days to return an item</span></li>
                     <li>
                         <span className="fact-figure fact-figure-small">{freeShippingFrom ? <PriceTag price={freeShippingFrom} /> : 'Free'}</span>
@@ -109,7 +109,7 @@ function Hero({ loading, collection }) {
                 <div className="hero-text">
                     <p className="eyebrow">Ultra</p>
                     <h1 className="display">Clothing without borders.</h1>
-                    <p className="lead">Essentials for women, men and kids, shipped across five countries in your own currency.</p>
+                    <p className="lead">Essentials for women, men and kids, shipped across six countries in your own currency.</p>
                     <div className="hero-actions"><ButtonLink to="/shop" size="lg">Discover</ButtonLink></div>
                 </div>
                 <div className="hero-poster" aria-hidden="true"><span className="hero-poster-code">Ultra</span></div>

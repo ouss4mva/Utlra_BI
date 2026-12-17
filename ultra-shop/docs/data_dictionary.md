@@ -45,7 +45,7 @@ order_items 1─N returns · customers N─N products via reviews
 
 | Colonne | Type | Null | Description |
 |---|---|---|---|
-| `currency_code` | CHAR(3) | non | **PK**. Code ISO 4217 : `EUR`, `GBP`, `USD`. |
+| `currency_code` | CHAR(3) | non | **PK**. Code ISO 4217 : `EUR`, `GBP`, `USD`, `MAD` (dirham marocain). |
 | `name` | VARCHAR(50) | non | Nom affiché. |
 | `symbol` | VARCHAR(5) | non | `€`, `£`, `$`. |
 | `rate_to_eur` | DECIMAL(12,6) | non | Taux **courant** : 1 unité = x EUR. > 0. Copié dans `orders.fx_rate_to_eur` à chaque commande. |
@@ -58,7 +58,7 @@ order_items 1─N returns · customers N─N products via reviews
 | `country_id` | SMALLINT UNSIGNED | non | **PK**. |
 | `iso_code` | CHAR(2) | non | ISO 3166-1 alpha-2, unique (`FR`, `GB`, `US`, …). |
 | `name` | VARCHAR(80) | non | Nom anglais. |
-| `region` | VARCHAR(50) | non | Région commerciale (Europe, North America…). |
+| `region` | VARCHAR(50) | non | Région commerciale (Europe, North America, Africa). |
 | `currency_code` | CHAR(3) | non | **FK** `currencies`. Devise dans laquelle le pays achète. |
 
 ### `cities` — villes (carte des commandes)

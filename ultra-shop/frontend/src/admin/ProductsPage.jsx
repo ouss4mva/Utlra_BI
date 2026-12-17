@@ -15,7 +15,7 @@ export default function ProductsPage() {
     const { data: products, meta, error, loading } = useApi(`/admin/products?${params.toString()}`);
     const { rows, header } = useSort(products, {
         name: (p) => p.name, category: (p) => p.category, collection: (p) => p.collection,
-        EUR: (p) => p.prices.EUR?.amount, GBP: (p) => p.prices.GBP?.amount, USD: (p) => p.prices.USD?.amount,
+        EUR: (p) => p.prices.EUR?.amount, GBP: (p) => p.prices.GBP?.amount, USD: (p) => p.prices.USD?.amount, MAD: (p) => p.prices.MAD?.amount,
         variants: (p) => p.active_variants, stock: (p) => p.stock, status: (p) => p.is_active,
     });
 
@@ -65,7 +65,7 @@ export default function ProductsPage() {
                         <thead>
                             <tr>
                                 {header('name', 'Product')}{header('category', 'Category')}{header('collection', 'Collection')}
-                                {header('EUR', 'EUR', { num: true })}{header('GBP', 'GBP', { num: true })}{header('USD', 'USD', { num: true })}
+                                {header('EUR', 'EUR', { num: true })}{header('GBP', 'GBP', { num: true })}{header('USD', 'USD', { num: true })}{header('MAD', 'MAD', { num: true })}
                                 {header('variants', 'Variants', { num: true })}{header('stock', 'Stock', { num: true })}{header('status', 'Status')}
                             </tr>
                         </thead>
@@ -75,7 +75,7 @@ export default function ProductsPage() {
                                     <td><Link to={`/admin/products/${p.id}`}>{p.name}</Link><br /><span className="hint">{p.slug}</span></td>
                                     <td>{p.category}</td>
                                     <td>{p.collection}</td>
-                                    {['EUR', 'GBP', 'USD'].map((cur) => <td key={cur} className="num">{p.prices[cur]?.formatted ?? <span className="text-ko">missing</span>}</td>)}
+                                    {['EUR', 'GBP', 'USD', 'MAD'].map((cur) => <td key={cur} className="num">{p.prices[cur]?.formatted ?? <span className="text-ko">missing</span>}</td>)}
                                     <td className="num">{p.active_variants}</td>
                                     <td className="num">{p.stock}</td>
                                     <td><Badge tone={p.is_active ? 'success' : 'neutral'}>{p.is_active ? 'Active' : 'Inactive'}</Badge></td>

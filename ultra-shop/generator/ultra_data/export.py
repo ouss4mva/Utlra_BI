@@ -50,7 +50,7 @@ def to_tables(world: World, products: list[Product], end: datetime, password_has
             "is_active": 0 if p.deactivated_at else 1, "created_at": dt(p.created_at), "updated_at": dt(changed),
         })
         current = [prices for effective, prices in p.prices if effective <= end][-1]
-        for currency in ("EUR", "GBP", "USD"):
+        for currency in ("EUR", "GBP", "USD", "MAD"):
             tables["product_prices"].append({"product_id": p.product_id, "currency_code": currency,
                                              "price": from_cents(current[currency])})
         for v in p.variants:

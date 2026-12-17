@@ -1,6 +1,6 @@
 # Ultra Shop
 
-Application e-commerce de la marque fictive **Ultra** (vêtements, 5 pays, EUR / GBP / USD).
+Application e-commerce de la marque fictive **Ultra** (vêtements, 6 pays dont le Maroc, EUR / GBP / USD / MAD).
 C'est un projet universitaire de Business Intelligence : la base transactionnelle `ultra_oltp` alimente ensuite l'entrepôt de données (ETL Pentaho).
 
 - **Backend** : PHP 8.1+ avec PDO, MVC maison, sans framework ni Composer. Il expose une API JSON (`/api/v1`).
@@ -34,7 +34,7 @@ La base est créée au premier démarrage (`bd.sql` puis les données de référ
      ```
      C:\xampp\mysql\bin\mysql.exe -u root < ultra_oltp.sql
      ```
-4. **Charger les données de référence** : `database/ultra_reference_data.sql` (3 devises, 5 pays, 20 villes, 5 familles et 11 sous-catégories, 4 collections SS25 à AW26, codes promo). Le script est rejouable.
+4. **Charger les données de référence** : `database/ultra_reference_data.sql` (4 devises, 6 pays, 24 villes, 5 familles et 11 sous-catégories, 4 collections SS25 à AW26, codes promo). Le script est rejouable.
    ```
    C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\ultra_reference_data.sql
    ```
@@ -46,6 +46,10 @@ La base est créée au premier démarrage (`bd.sql` puis les données de référ
    puis renseigner `db.user` et `db.password` (XAMPP par défaut : `root` sans mot de passe).
    La section `shipping` (frais de port par pays, seuils de livraison offerte en centimes, liste des transporteurs `carriers`) est déjà remplie.
    **Installation existante** : copier cette section de `config.example.php` dans votre `config/config.php`, sinon la page panier répond 500 (« Missing 'shipping' settings »). Copier aussi `demo_payments` et `paypal` (prompt 5), `returns` (prompt 6), puis `shipping.carriers` (prompt 7 ; sans elle, la liste par défaut est utilisée). La ligne `'timezone'` de la section `app` peut être supprimée : l'application est désormais toujours en UTC.
+   **Ajout du Maroc** (installation existante) :
+   1. Rejouer `database/ultra_reference_data.sql` (étape 4) : il ajoute le dirham `MAD`, le Maroc et 4 villes.
+   2. Dans `config/config.php`, section `shipping`, ajouter `'MA' => ['fee' => 4900, 'currency' => 'MAD']` dans `rates`, `'MAD' => 65000` dans `free_from` et `'Amana'` dans `carriers`. Tant que ce n'est pas fait, le Maroc est refusé à la commande (« We do not deliver to Morocco yet »).
+   3. Chaque produit actif doit avoir un prix en MAD : relancer le générateur de données (étape 8), ou saisir les prix MAD dans l'administration. `scripts/check_integrity.php` signale les produits qui n'en ont pas.
    - `returns.window_days` (30 par défaut) : délai de retour en jours après la livraison.
    - `demo_payments` (`true` par défaut) : affiche la liste *Simulation result* (approved / declined) sur la page de commande. Mettre `false` hors démonstration.
    - `paypal` : vide = paiements simulés. Pour le **bac à sable PayPal gratuit**, créer un compte sur https://developer.paypal.com, puis *Apps & Credentials* → onglet *Sandbox* → *Create App*, et copier le *Client ID* et le *Secret* dans `paypal.client_id` / `paypal.secret` (jamais dans le dépôt). Les moyens *Card* et *PayPal* passent alors par PayPal : payer avec un compte acheteur de test (*Testing Tools → Sandbox Accounts*) ou une carte Visa / Mastercard de test (*Testing Tools → Card Testing*). Le numéro de carte est saisi chez PayPal, jamais sur Ultra.
@@ -210,6 +214,7 @@ L'interface ne propose que les actions possibles ; l'API refait tous les contrô
 ## Limites connues
 
 - **Remboursement PayPal** : annuler une commande payée par PayPal passe le paiement à `refunded` dans Ultra, mais n'envoie **pas** l'argent : l'identifiant de capture PayPal n'est pas stocké (pas de colonne prévue). Le remboursement se fait dans le tableau de bord PayPal ; l'écran le rappelle. Idem pour le remboursement d'un retour, enregistré par statut seulement.
+- **Maroc et PayPal** : PayPal n'accepte pas le dirham (MAD). Une commande livrée au Maroc ne propose donc pas PayPal. Quand PayPal est configuré, la carte passe aussi par PayPal : elle est retirée aussi, et il reste le virement et le paiement à la livraison. En mode simulé, la carte reste proposée.
 - **Paiement à la livraison** : il est marqué payé par l'admin **avant** l'expédition (une seule machine à états pour tous les moyens hors ligne).
 - **Motif d'ajustement de stock** : gardé dans le journal d'audit uniquement (pas de table de mouvements de stock dans le schéma).
 - **Collections** : ni suppression ni désactivation ; pas de colonne `updated_at`, donc rechargement complet côté ETL (comme `countries`, `cities`, `categories`, `product_prices`).

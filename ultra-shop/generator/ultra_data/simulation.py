@@ -31,11 +31,13 @@ PAYMENT_MIX = {  # par pays de livraison
     "ES": {"card": 50, "paypal": 25, "bank_transfer": 10, "cash_on_delivery": 15},
     "GB": {"card": 68, "paypal": 27, "bank_transfer": 5, "cash_on_delivery": 0},
     "US": {"card": 72, "paypal": 26, "bank_transfer": 2, "cash_on_delivery": 0},
+    # Maroc (MAD) : PayPal n'accepte pas le dirham ; le paiement à la livraison domine
+    "MA": {"card": 30, "paypal": 0, "bank_transfer": 12, "cash_on_delivery": 58},
 }
 CARRIERS = {
     "FR": {"Colissimo": 60, "DHL": 20, "UPS": 20}, "DE": {"DHL": 75, "UPS": 25},
     "ES": {"DHL": 40, "UPS": 35, "FedEx": 25}, "GB": {"Royal Mail": 70, "DHL": 20, "UPS": 10},
-    "US": {"UPS": 50, "FedEx": 50},
+    "US": {"UPS": 50, "FedEx": 50}, "MA": {"Amana": 65, "DHL": 35},
 }
 RETURN_RATE = {"jeans": .14, "trousers": .11, "skirts": .10, "shirts": .08, "knitwear": .08, "t-shirts": .06,
                "jackets": .09, "coats": .10, "sneakers": .12, "bags": .03, "hats": .03}
@@ -155,6 +157,7 @@ def tracking_number(rng: random.Random, carrier: str) -> str:
         "DHL": lambda: digits(10),
         "UPS": lambda: "1Z" + alnum(6) + digits(10),
         "Royal Mail": lambda: alnum(2).replace("0", "A") + digits(9) + "GB",
+        "Amana": lambda: "CC" + digits(9) + "MA",
         "FedEx": lambda: digits(12),
     }.get(carrier, lambda: alnum(12))()
 

@@ -38,7 +38,14 @@ final class CheckoutService
         private readonly Payment $payments = new Payment(),
         private readonly ?ShippingService $shipping = null,
         private readonly ?Database $db = null,
+        private readonly ?bool $paypalEnabled = null, // null : selon config/config.php (les tests passent la leur)
     ) {
+    }
+
+    /** Moyens de paiement possibles dans cette devise (PayPal n'accepte pas le MAD). @return list<string> */
+    public function paymentMethods(string $currency): array
+    {
+        return Payment::methodsFor($currency, $this->paypalEnabled ?? (new PayPalGateway())->enabled());
     }
 
     /**
@@ -253,6 +260,7 @@ final class CheckoutService
                 'remaining' => $money($quote['shipping']['remaining']),
             ],
             'total' => $money($quote['total']),
+            'payment_methods' => $quote['payment_methods'],
             'problems' => $quote['problems'] ?? [],
         ];
     }
@@ -266,7 +274,12 @@ final class CheckoutService
         foreach ($lines as $i => $line) {
             $lines[$i]['discount'] = $shares[$i];
         }
-        $shipping = ($this->shipping ?? new ShippingService())->quote($country['iso_code'], $subtotal - $discount);
+        $shippingService = $this->shipping ?? new ShippingService();
+        if (!$shippingService->ships($country['iso_code'])) {
+            // Pays en base mais sans frais de port dans config/config.php (ex. config locale pas encore mise à jour)
+            throw new ValidationException(['country' => "We do not deliver to {$country['name']} yet."]);
+        }
+        $shipping = $shippingService->quote($country['iso_code'], $subtotal - $discount);
         if ($shipping['currency'] !== $currency) {
             throw new RuntimeException("Shipping settings for {$country['iso_code']} are not in {$currency}.");
         }
@@ -281,6 +294,7 @@ final class CheckoutService
             'discount' => $discount,
             'shipping' => $shipping,
             'total' => $subtotal - $discount + $shipping['fee'],
+            'payment_methods' => $this->paymentMethods($currency),
         ];
     }
 
@@ -307,6 +321,10 @@ final class CheckoutService
             if ($currency === null) {
                 $fields['country'] = 'Unknown country.';
             }
+        }
+        if ($currency !== null && !isset($fields['payment_method'])
+            && !in_array((string) $data['payment_method'], $this->paymentMethods($currency), true)) {
+            $fields['payment_method'] = "This payment method is not available for payments in {$currency}.";
         }
         if (!isset($fields['country']) && !isset($fields['city_id'])
             && !$this->geo->cityBelongsToCountry((int) $data['city_id'], (string) $data['country'])) {

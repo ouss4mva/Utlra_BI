@@ -13,6 +13,24 @@ final class Payment extends Model
 {
     public const METHODS = ['card', 'paypal', 'bank_transfer', 'cash_on_delivery'];
 
+    /** Devises acceptées par PayPal : le dirham (MAD) n'en fait pas partie. */
+    public const PAYPAL_CURRENCIES = ['EUR', 'GBP', 'USD'];
+
+    /**
+     * Moyens de paiement proposés pour une commande dans cette devise.
+     * Hors devises PayPal : pas de PayPal ; et si PayPal est configuré, la carte passe aussi par sa fenêtre,
+     * donc elle est retirée aussi (restent virement et paiement à la livraison).
+     * @return list<string>
+     */
+    public static function methodsFor(string $currency, bool $paypalEnabled): array
+    {
+        if (in_array(strtoupper($currency), self::PAYPAL_CURRENCIES, true)) {
+            return self::METHODS;
+        }
+        $viaPayPal = $paypalEnabled ? ['card', 'paypal'] : ['paypal'];
+        return array_values(array_diff(self::METHODS, $viaPayPal));
+    }
+
     public function create(int $orderId, string $method, int $amountCents): int
     {
         $this->execute(

@@ -229,7 +229,7 @@ final class Product extends Model
 
     /**
      * Liste admin (produits actifs ou non), les plus récents d'abord. Deux requêtes (total + page).
-     * Par produit : prix EUR/GBP/USD, nombre de variantes actives et stock total des variantes actives.
+     * Par produit : prix EUR/GBP/USD/MAD, nombre de variantes actives et stock total des variantes actives.
      * @param array{collection_id?:?int, category_id?:?int, active?:?bool, q?:?string} $f
      * @return array{items:list<array<string, mixed>>, total:int}
      */
@@ -260,6 +260,7 @@ final class Product extends Model
                     (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'EUR') AS price_eur,
                     (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'GBP') AS price_gbp,
                     (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'USD') AS price_usd,
+                    (SELECT price FROM product_prices pp WHERE pp.product_id = p.product_id AND pp.currency_code = 'MAD') AS price_mad,
                     (SELECT COUNT(*) FROM product_variants v WHERE v.product_id = p.product_id AND v.is_active = 1) AS active_variants,
                     (SELECT COALESCE(SUM(v.stock_qty), 0) FROM product_variants v WHERE v.product_id = p.product_id AND v.is_active = 1) AS stock
                FROM products p
@@ -281,7 +282,8 @@ final class Product extends Model
                 'image_url' => self::nullableString($r['image_url']),
                 'category' => (string) $r['category_name'],
                 'collection' => (string) $r['collection_name'],
-                'prices' => ['EUR' => $cents($r['price_eur']), 'GBP' => $cents($r['price_gbp']), 'USD' => $cents($r['price_usd'])],
+                'prices' => ['EUR' => $cents($r['price_eur']), 'GBP' => $cents($r['price_gbp']), 'USD' => $cents($r['price_usd']),
+                             'MAD' => $cents($r['price_mad'])],
                 'active_variants' => (int) $r['active_variants'],
                 'stock' => (int) $r['stock'],
             ], $rows),

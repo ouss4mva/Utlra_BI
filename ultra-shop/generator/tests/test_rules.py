@@ -10,11 +10,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ultra_data import rules  # noqa: E402
+from ultra_data.catalog import round_in, round_mad  # noqa: E402
+from ultra_data.timeline import utc_offset  # noqa: E402
 
 RATES = {"FR": {"fee": 490, "currency": "EUR"}, "DE": {"fee": 590, "currency": "EUR"},
          "ES": {"fee": 590, "currency": "EUR"}, "GB": {"fee": 499, "currency": "GBP"},
-         "US": {"fee": 799, "currency": "USD"}}
-FREE_FROM = {"EUR": 6000, "GBP": 5500, "USD": 7000}
+         "US": {"fee": 799, "currency": "USD"}, "MA": {"fee": 4900, "currency": "MAD"}}
+FREE_FROM = {"EUR": 6000, "GBP": 5500, "USD": 7000, "MAD": 65000}
 
 
 class MoneyTest(unittest.TestCase):
@@ -67,6 +69,8 @@ class ShippingAndCouponTest(unittest.TestCase):
         self.assertEqual(0, rules.shipping_fee(RATES, FREE_FROM, "FR", 6000))
         self.assertEqual(499, rules.shipping_fee(RATES, FREE_FROM, "gb", 5499))
         self.assertEqual(0, rules.shipping_fee(RATES, FREE_FROM, "US", 7000))
+        self.assertEqual(4900, rules.shipping_fee(RATES, FREE_FROM, "MA", 64999))
+        self.assertEqual(0, rules.shipping_fee(RATES, FREE_FROM, "MA", 65000))
         with self.assertRaises(ValueError):
             rules.shipping_fee(RATES, FREE_FROM, "JP", 100)
 
@@ -117,6 +121,21 @@ class AttributionTest(unittest.TestCase):
         self.assertEqual("ULT-000123", rules.order_number(123))
         self.assertEqual("ULT-1234567", rules.order_number(1234567))
         self.assertEqual("wide-leg-high-rise-jeans", rules.slugify("Wide-Leg High-Rise Jeans"))
+
+
+class MoroccoTest(unittest.TestCase):
+    def test_dirham_prices_end_in_9(self):
+        self.assertEqual(21900, round_mad(19.99 * 10.8))
+        self.assertEqual(53900, round_mad(49.99 * 10.8))  # 539,9 DH -> 539,00
+        self.assertEqual(138900, round_mad(1393.2))       # au dirham en 9 le plus proche
+        self.assertEqual(37900, round_in("MAD", 549 * 0.7))   # démarque de 30 %
+        self.assertEqual(4999, round_in("EUR", 49.9))
+
+    def test_morocco_has_no_summer_time(self):
+        from datetime import date
+        self.assertEqual(1, utc_offset("MA", "Rabat", date(2026, 1, 15)))
+        self.assertEqual(1, utc_offset("MA", "Rabat", date(2026, 7, 15)))
+        self.assertEqual(2, utc_offset("FR", "Paris", date(2026, 7, 15)))
 
 
 if __name__ == "__main__":

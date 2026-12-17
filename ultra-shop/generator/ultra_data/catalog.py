@@ -135,6 +135,18 @@ def round_price(euros: float) -> int:
     return int(round(euros / 5) * 5) * 100
 
 
+MAD_PER_EUR = 10.8  # dirhams pour 1 euro (environ 1 / 0,092, le taux de la table currencies)
+
+
+def round_mad(dirhams: float) -> int:
+    """Prix psychologique au Maroc, en centimes : dirhams entiers finissant par 9 (219,00 ; 549,00 ; 1 399,00)."""
+    return max(9, int(round(dirhams / 10)) * 10 - 1) * 100
+
+
+def round_in(currency: str, amount: float) -> int:
+    return round_mad(amount) if currency == "MAD" else round_price(amount)
+
+
 # ---------------------------------------------------------------- modèle
 
 
@@ -216,7 +228,8 @@ def build_catalog(rng: random.Random, reference: dict, campaigns: list[Campaign]
             material = _material(rng, subcategory, name)
             low, high = PRICE_EUR[subcategory]
             euros = rng.uniform(low, high) * (0.75 if gender == "kids" else 1.0)
-            prices = {"EUR": round_price(euros), "GBP": round_price(euros * 0.87), "USD": round_price(euros * 1.09)}
+            prices = {"EUR": round_price(euros), "GBP": round_price(euros * 0.87), "USD": round_price(euros * 1.09),
+                      "MAD": round_mad(euros * MAD_PER_EUR)}
             cost = round(prices["EUR"] * rng.uniform(0.28, 0.42))
             created = datetime.combine(launch - timedelta(days=rng.randint(3, 14)), time(rng.randint(9, 16),
                                                                                          rng.randrange(60)))
@@ -235,7 +248,7 @@ def build_catalog(rng: random.Random, reference: dict, campaigns: list[Campaign]
                 when = datetime.combine(sale.start, time(5, 0))
                 if when <= end:
                     product.markdown_at = when
-                    product.prices.append((when, {k: round_price(v / 100 * 0.7) for k, v in prices.items()}))
+                    product.prices.append((when, {k: round_in(k, v / 100 * 0.7) for k, v in prices.items()}))
             # Fin de série : une partie des collections de plus de 14 mois est désactivée
             retire = datetime.combine(launch + timedelta(days=420), time(9, 30))
             if retire <= end and rng.random() < 0.45:

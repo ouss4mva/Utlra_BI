@@ -17,7 +17,7 @@ export default function Footer() {
             <div className="container footer-grid">
                 <div className="footer-brand">
                     <p className="footer-wordmark" aria-hidden="true">ULTRA</p>
-                    <p className="footer-tagline">Clothing without borders. Designed in Europe, shipped to five countries in your own currency.</p>
+                    <p className="footer-tagline">Clothing without borders. Designed in Europe, shipped to six countries in your own currency.</p>
                 </div>
 
                 <nav className="footer-col" aria-label="Shop">
@@ -69,7 +69,7 @@ export default function Footer() {
             </div>
             <div className="container footer-legal">
                 <p>&copy; {new Date().getFullYear()} {boot.appName}. Fictional brand — university Business Intelligence project.</p>
-                <p>Prices in EUR, GBP and USD.</p>
+                <p>Prices in EUR, GBP, USD and MAD.</p>
             </div>
         </footer>
     );

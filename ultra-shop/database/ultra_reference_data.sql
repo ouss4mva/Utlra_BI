@@ -23,18 +23,20 @@ SET NAMES utf8mb4;
 INSERT INTO currencies (currency_code, name, symbol, rate_to_eur) VALUES
   ('EUR', 'Euro',           'EUR', 1.000000),
   ('GBP', 'Pound sterling', 'GBP', 1.170000),
-  ('USD', 'US dollar',      'USD', 0.920000)
+  ('USD', 'US dollar',      'USD', 0.920000),
+  ('MAD', 'Moroccan dirham','MAD', 0.092000)
 ON DUPLICATE KEY UPDATE name = VALUES(name), symbol = VALUES(symbol), rate_to_eur = VALUES(rate_to_eur);
 
 -- ---------------------------------------------------------------------
--- 2. Pays desservis (5)
+-- 2. Pays desservis (6)
 -- ---------------------------------------------------------------------
 INSERT INTO countries (country_id, iso_code, name, region, currency_code) VALUES
   (1, 'FR', 'France',         'Europe',        'EUR'),
   (2, 'DE', 'Germany',        'Europe',        'EUR'),
   (3, 'ES', 'Spain',          'Europe',        'EUR'),
   (4, 'GB', 'United Kingdom', 'Europe',        'GBP'),
-  (5, 'US', 'United States',  'North America', 'USD')
+  (5, 'US', 'United States',  'North America', 'USD'),
+  (6, 'MA', 'Morocco',        'Africa',        'MAD')
 ON DUPLICATE KEY UPDATE iso_code = VALUES(iso_code), name = VALUES(name),
   region = VALUES(region), currency_code = VALUES(currency_code);
 
@@ -61,7 +63,11 @@ INSERT INTO cities (city_id, country_id, name, latitude, longitude) VALUES
   (17, 5, 'New York',     40.712800,  -74.006000),
   (18, 5, 'Los Angeles',  34.052200, -118.243700),
   (19, 5, 'Chicago',      41.878100,  -87.629800),
-  (20, 5, 'Miami',        25.761700,  -80.191800)
+  (20, 5, 'Miami',        25.761700,  -80.191800),
+  (21, 6, 'Casablanca',   33.573100,   -7.589800),
+  (22, 6, 'Rabat',        34.020900,   -6.841600),
+  (23, 6, 'Marrakech',    31.629500,   -7.981100),
+  (24, 6, 'Tangier',      35.759500,   -5.834000)
 ON DUPLICATE KEY UPDATE country_id = VALUES(country_id), name = VALUES(name),
   latitude = VALUES(latitude), longitude = VALUES(longitude);
 

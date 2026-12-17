@@ -34,7 +34,7 @@ export function formatDateTime(iso) {
 }
 
 /* Argent : l'API envoie { amount (centimes, entier), currency, formatted }. On ne fait que l'afficher. */
-const MONEY_LOCALES = { EUR: 'en-IE', GBP: 'en-GB', USD: 'en-US' };
+const MONEY_LOCALES = { EUR: 'en-IE', GBP: 'en-GB', USD: 'en-US', MAD: 'en-GB' }; // MAD : "MAD 549.00"
 const moneyFormats = new Map();
 
 /** "€79.00", "£55.00", "$70.00" avec Intl.NumberFormat dans la devise du montant ; repli : texte de l'API. */

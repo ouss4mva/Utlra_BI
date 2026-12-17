@@ -50,6 +50,14 @@ export default function CheckoutPage() {
     const countries = useApi('/countries');
     const cities = useApi(form.country ? `/countries/${encodeURIComponent(form.country)}/cities` : null);
 
+    // Moyens de paiement possibles dans la devise du pays de livraison (PayPal n'accepte pas le MAD)
+    const methods = quote?.payment_methods ?? setup?.payment.methods ?? [];
+    useEffect(() => {
+        if (methods.length > 0 && !methods.includes(form.payment_method)) {
+            setForm((f) => ({ ...f, payment_method: methods[0] }));
+        }
+    }, [methods, form.payment_method]);
+
     // Jeton à usage unique, valeurs par défaut (pays et ville du client), première estimation
     const start = useCallback(() => {
         api('/checkout')
@@ -219,7 +227,7 @@ export default function CheckoutPage() {
                     <fieldset className="checkout-section" disabled={paypal !== null}>
                         <legend className="checkout-legend"><span className="checkout-num" aria-hidden="true">2</span>Payment</legend>
                         <div className="payment-methods" role="radiogroup" aria-label="Payment method">
-                            {setup.payment.methods.map((m) => (
+                            {methods.map((m) => (
                                 <label key={m} className={`pay-option${form.payment_method === m ? ' is-selected' : ''}`}>
                                     <input type="radio" name="payment_method" value={m} checked={form.payment_method === m} onChange={() => update('payment_method', m)} />
                                     <span className="pay-option-text">
@@ -230,6 +238,12 @@ export default function CheckoutPage() {
                             ))}
                         </div>
                         {errors.payment_method && <p className="field-error">{errors.payment_method}</p>}
+                        {methods.length < setup.payment.methods.length && (
+                            <p className="hint">
+                                {setup.payment.methods.filter((m) => !methods.includes(m)).map((m) => METHOD_LABELS[m] ?? m).join(' and ')}
+                                {' '}cannot be used for payments in {quote.currency}.
+                            </p>
+                        )}
                         {online && setup.payment.paypal_client_id && (
                             <p className="hint">You will pay in the PayPal window (sandbox). Visa and Mastercard test cards are accepted there; your card number never reaches Ultra.</p>
                         )}

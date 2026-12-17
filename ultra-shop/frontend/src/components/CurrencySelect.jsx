@@ -5,7 +5,7 @@ import { useToast } from './ui/Toast.jsx';
 const SYMBOLS = { EUR: '€', GBP: '£', USD: '$' };
 
 /**
- * Devise d'affichage (EUR / GBP / USD). Le pays de livraison, choisi à la commande, fixe la devise payée.
+ * Devise d'affichage (EUR / GBP / USD / MAD). Le pays de livraison, choisi à la commande, fixe la devise payée.
  * variant : compact (en-tête) | full (menu mobile, avec libellé visible).
  */
 export default function CurrencySelect({ variant = 'compact', id = 'currency-select' }) {

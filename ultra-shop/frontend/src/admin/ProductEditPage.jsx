@@ -12,7 +12,7 @@ import { ErrorState } from '../components/ui/States.jsx';
 import { useAction } from './useAction.js';
 import { useSort } from './useSort.jsx';
 
-const CURRENCIES = ['EUR', 'GBP', 'USD'];
+const CURRENCIES = ['EUR', 'GBP', 'USD', 'MAD'];
 const REASON_LABELS = { restock: 'Restock', inventory_correction: 'Inventory correction', damaged: 'Damaged', other: 'Other' };
 
 /**

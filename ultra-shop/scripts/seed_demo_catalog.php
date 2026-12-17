@@ -28,18 +28,18 @@ const JACKET_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
  * prix en centimes [EUR, GBP, USD], coloris, tailles, stock : normal | sold_out | low
  */
 $catalog = [
-    [1, 'essential-cotton-tee', 'Essential Cotton Tee', 't-shirts', 'SS26', 'unisex', '100% organic cotton', 550, [1999, 1799, 2199], ['White', 'Black', 'Navy'], SIZES, 'normal'],
-    [2, 'striped-breton-tee', 'Striped Breton Tee', 't-shirts', 'SS25', 'women', 'Cotton jersey', 720, [2999, 2599, 3299], ['Navy', 'Red'], SIZES, 'normal'],
-    [3, 'oxford-shirt', 'Oxford Button-Down Shirt', 'shirts', 'AW25', 'men', 'Cotton oxford', 1350, [4999, 4299, 5499], ['White', 'Light Blue'], SIZES, 'normal'],
-    [4, 'relaxed-linen-shirt', 'Relaxed Linen Shirt', 'shirts', 'SS26', 'women', '100% linen', 1600, [5499, 4799, 5999], ['Sand', 'White', 'Olive'], SIZES, 'normal'],
-    [5, 'merino-crew-sweater', 'Merino Crew Sweater', 'knitwear', 'AW26', 'unisex', 'Extra-fine merino wool', 2400, [6999, 5999, 7699], ['Grey', 'Navy', 'Burgundy'], SIZES, 'normal'],
-    [6, 'slim-selvedge-jeans', 'Slim Selvedge Jeans', 'jeans', 'AW26', 'men', 'Japanese selvedge denim', 2600, [7900, 6900, 8700], ['Indigo', 'Black'], SIZES, 'normal'],
-    [7, 'wide-leg-jeans', 'Wide-Leg High-Rise Jeans', 'jeans', 'SS26', 'women', 'Rigid cotton denim', 2800, [8900, 7700, 9800], ['Light Blue', 'Indigo'], SIZES, 'normal'],
-    [8, 'kids-stretch-jeans', 'Kids Stretch Jeans', 'jeans', 'AW25', 'kids', 'Stretch denim', 1100, [3499, 2999, 3899], ['Indigo', 'Grey'], SIZES, 'normal'],
-    [9, 'tapered-chino-trousers', 'Tapered Chino Trousers', 'trousers', 'SS25', 'men', 'Cotton twill', 1700, [5999, 5199, 6599], ['Beige', 'Navy', 'Olive'], SIZES, 'normal'],
-    [10, 'pleated-midi-skirt', 'Pleated Midi Skirt', 'skirts', 'AW26', 'women', 'Recycled polyester', 1500, [4999, 4299, 5499], ['Black', 'Camel'], SIZES, 'normal'],
-    [11, 'quilted-puffer-jacket', 'Quilted Puffer Jacket', 'jackets', 'AW26', 'unisex', 'Recycled nylon, synthetic fill', 4200, [12900, 10900, 13900], ['Black', 'Khaki'], JACKET_SIZES, 'sold_out'],
-    [12, 'wool-blend-overcoat', 'Wool Blend Overcoat', 'coats', 'AW26', 'women', '70% wool, 30% polyamide', 6500, [19900, 16900, 21900], ['Camel', 'Charcoal'], SIZES, 'low'],
+    [1, 'essential-cotton-tee', 'Essential Cotton Tee', 't-shirts', 'SS26', 'unisex', '100% organic cotton', 550, [1999, 1799, 2199, 21900], ['White', 'Black', 'Navy'], SIZES, 'normal'],
+    [2, 'striped-breton-tee', 'Striped Breton Tee', 't-shirts', 'SS25', 'women', 'Cotton jersey', 720, [2999, 2599, 3299, 32900], ['Navy', 'Red'], SIZES, 'normal'],
+    [3, 'oxford-shirt', 'Oxford Button-Down Shirt', 'shirts', 'AW25', 'men', 'Cotton oxford', 1350, [4999, 4299, 5499, 54900], ['White', 'Light Blue'], SIZES, 'normal'],
+    [4, 'relaxed-linen-shirt', 'Relaxed Linen Shirt', 'shirts', 'SS26', 'women', '100% linen', 1600, [5499, 4799, 5999, 59900], ['Sand', 'White', 'Olive'], SIZES, 'normal'],
+    [5, 'merino-crew-sweater', 'Merino Crew Sweater', 'knitwear', 'AW26', 'unisex', 'Extra-fine merino wool', 2400, [6999, 5999, 7699, 75900], ['Grey', 'Navy', 'Burgundy'], SIZES, 'normal'],
+    [6, 'slim-selvedge-jeans', 'Slim Selvedge Jeans', 'jeans', 'AW26', 'men', 'Japanese selvedge denim', 2600, [7900, 6900, 8700, 85900], ['Indigo', 'Black'], SIZES, 'normal'],
+    [7, 'wide-leg-jeans', 'Wide-Leg High-Rise Jeans', 'jeans', 'SS26', 'women', 'Rigid cotton denim', 2800, [8900, 7700, 9800, 96900], ['Light Blue', 'Indigo'], SIZES, 'normal'],
+    [8, 'kids-stretch-jeans', 'Kids Stretch Jeans', 'jeans', 'AW25', 'kids', 'Stretch denim', 1100, [3499, 2999, 3899, 37900], ['Indigo', 'Grey'], SIZES, 'normal'],
+    [9, 'tapered-chino-trousers', 'Tapered Chino Trousers', 'trousers', 'SS25', 'men', 'Cotton twill', 1700, [5999, 5199, 6599, 64900], ['Beige', 'Navy', 'Olive'], SIZES, 'normal'],
+    [10, 'pleated-midi-skirt', 'Pleated Midi Skirt', 'skirts', 'AW26', 'women', 'Recycled polyester', 1500, [4999, 4299, 5499, 54900], ['Black', 'Camel'], SIZES, 'normal'],
+    [11, 'quilted-puffer-jacket', 'Quilted Puffer Jacket', 'jackets', 'AW26', 'unisex', 'Recycled nylon, synthetic fill', 4200, [12900, 10900, 13900, 139900], ['Black', 'Khaki'], JACKET_SIZES, 'sold_out'],
+    [12, 'wool-blend-overcoat', 'Wool Blend Overcoat', 'coats', 'AW26', 'women', '70% wool, 30% polyamide', 6500, [19900, 16900, 21900, 215900], ['Camel', 'Charcoal'], SIZES, 'low'],
 ];
 
 /** Stock déterministe : quelques tailles en rupture pour "normal", 1 à 3 pour "low", 0 pour "sold_out". */
@@ -113,7 +113,7 @@ foreach ($catalog as [$n, $slug, $name, $categorySlug, $collectionCode, $gender,
             // Dates étalées après le lancement de la collection : le tri "newest" a un sens
             'created_at' => date('Y-m-d H:i:s', strtotime($collection['launch_date'] . ' 09:00:00') + $n * 3600),
         ]);
-        foreach (['EUR', 'GBP', 'USD'] as $i => $currency) {
+        foreach (['EUR', 'GBP', 'USD', 'MAD'] as $i => $currency) {
             (new Price())->set($productId, $currency, $prices[$i]);
         }
         $variants = new ProductVariant();

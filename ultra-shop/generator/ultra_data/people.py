@@ -4,7 +4,7 @@ Clients fictifs : identité, coordonnées, âge, préférences de taille et app�
 Aucune donnée réelle :
 - e-mails sur les domaines réservés example.com / .net / .org (RFC 2606) ;
 - téléphones uniquement dans les plages réservées à la fiction (Ofcom, NANP 555-01xx, ARCEP,
-  Bundesnetzagentur) ; l'Espagne n'en a pas de connue, ses clients n'ont donc pas de téléphone ;
+  Bundesnetzagentur) ; l'Espagne et le Maroc n'en ont pas de connue, leurs clients n'ont donc pas de téléphone ;
 - adresses composées de noms de rue génériques et de numéros tirés au hasard.
 """
 from __future__ import annotations
@@ -35,6 +35,10 @@ FIRST_NAMES = {
                  "Avery", "Ella"],
            "M": ["Liam", "Noah", "James", "Benjamin", "Lucas", "Mason", "Ethan", "Logan", "Jackson", "Aiden", "Carter",
                  "Wyatt"]},
+    "MA": {"F": ["Fatima", "Khadija", "Salma", "Yasmine", "Imane", "Sara", "Meryem", "Hajar", "Nora", "Aya", "Zineb",
+                 "Ghita"],
+           "M": ["Mohamed", "Youssef", "Amine", "Omar", "Mehdi", "Hamza", "Ayoub", "Karim", "Rachid", "Anas",
+                 "Othmane", "Ilyas"]},
 }
 LAST_NAMES = {
     "FR": ["Martin", "Bernard", "Dubois", "Thomas", "Robert", "Richard", "Petit", "Durand", "Leroy", "Moreau", "Simon",
@@ -47,6 +51,8 @@ LAST_NAMES = {
            "Evans", "Thomas", "Roberts"],
     "US": ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez",
            "Lee", "Walker", "Hall", "Young"],
+    "MA": ["Alaoui", "Bennani", "El Amrani", "Idrissi", "Tazi", "Berrada", "Benjelloun", "Chraibi", "El Fassi",
+           "Lahlou", "Benali", "Ouazzani", "Kettani", "Saidi"],
 }
 STREETS = {
     "FR": ["rue de la République", "rue Victor Hugo", "avenue Jean Jaurès", "boulevard Voltaire", "rue des Lilas",
@@ -58,6 +64,8 @@ STREETS = {
     "GB": ["High Street", "Station Road", "Church Lane", "Park Avenue", "Victoria Road", "Mill Lane", "Queen Street"],
     "US": ["Main Street", "Oak Avenue", "Maple Drive", "Park Place", "Washington Street", "Lakeview Road",
            "Elm Street", "Cedar Lane"],
+    "MA": ["Boulevard Mohammed V", "Avenue Hassan II", "Rue de la Liberté", "Boulevard Zerktouni", "Avenue des FAR",
+           "Rue Ibn Battouta", "Avenue Mohammed VI", "Rue Allal Ben Abdellah"],
 }
 POSTAL_CODES = {
     "Paris": [f"750{n:02d}" for n in range(1, 21)], "Lyon": [f"6900{n}" for n in range(1, 10)],
@@ -74,6 +82,8 @@ POSTAL_CODES = {
     "New York": ["10001", "10003", "10011", "10025", "11201", "11215"],
     "Los Angeles": ["90012", "90026", "90034", "90046", "90291"],
     "Chicago": ["60601", "60614", "60622", "60647", "60657"], "Miami": ["33125", "33130", "33137", "33139", "33145"],
+    "Casablanca": ["20000", "20050", "20100", "20250", "20330"], "Rabat": ["10000", "10020", "10090", "10170"],
+    "Marrakech": ["40000", "40020", "40070"], "Tangier": ["90000", "90010", "90060"],
 }
 # Plages téléphoniques réservées aux œuvres de fiction
 FICTION_PHONES = {
@@ -84,11 +94,11 @@ FICTION_PHONES = {
     "DE": lambda rng, city: {"Berlin": "+49 30 23125 ", "Hamburg": "+49 40 66969 ", "Munich": "+49 89 99998 ",
                              "Cologne": "+49 221 4710 "}.get(city, "+49 30 23125 ") + f"{rng.randrange(1000):03d}",
 }
-COUNTRY_SHARE = {"FR": 28, "DE": 20, "ES": 12, "GB": 20, "US": 20}
+COUNTRY_SHARE = {"FR": 28, "DE": 20, "ES": 12, "GB": 20, "US": 20, "MA": 9}  # Maroc : environ 8 %
 CITY_SHARE = {"Paris": 50, "Lyon": 20, "Marseille": 18, "Lille": 12, "Berlin": 42, "Hamburg": 22, "Munich": 20,
               "Cologne": 16, "Madrid": 45, "Barcelona": 35, "Valencia": 12, "Seville": 8, "London": 60,
               "Manchester": 15, "Birmingham": 15, "Edinburgh": 10, "New York": 40, "Los Angeles": 30, "Chicago": 18,
-              "Miami": 12}
+              "Miami": 12, "Casablanca": 45, "Rabat": 20, "Marrakech": 20, "Tangier": 15}
 DOMAINS = ["example.com", "example.net", "example.org"]
 LETTERS = ["XS", "S", "M", "L", "XL", "XXL"]
 
