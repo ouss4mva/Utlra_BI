@@ -28,6 +28,7 @@ Pour remplir la base avec l'historique de ventes (voir [DATA_GENERATOR.md](DATA_
 ```
 docker compose run --rm generator --dry-run        # contrôle seulement
 docker compose run --rm generator --yes            # vide puis remplit la base (profil moyen)
+docker compose run --rm generator --photos-only    # seulement les photos des produits déjà en base
 docker compose run --rm generator --profile small --yes
 ```
 
@@ -47,11 +48,10 @@ Lancer phpMyAdmin : `docker compose --profile tools up -d phpmyadmin`.
 - Les numéros se changent dans `.env` (`APP_PORT`, `DB_PORT`, `PMA_PORT`). Les valeurs par défaut (8090, 3308, 8091) sont peu courantes, pour éviter les conflits : 8080 et 3307 sont souvent pris par un autre projet, et 3306 par le MySQL de XAMPP.
 - **Erreur « ports are not available » au démarrage** : un autre programme (souvent un autre conteneur, voir `docker ps`) utilise déjà ce port. Choisir un autre numéro dans `.env`, puis `docker compose down` et `docker compose up -d`.
 
-**Données conservées.** Quatre volumes Docker gardent les données entre deux arrêts et deux reconstructions :
+**Données conservées.** Trois volumes Docker gardent les données entre deux arrêts et deux reconstructions :
 - `db_data` : la base ;
 - `app_storage` : `storage/`, c'est-à-dire les journaux, le journal d'audit et les compteurs de tentatives de connexion ;
-- `product_images` : `public/assets/products`, c'est-à-dire les photos des produits. Le générateur les écrit et le site les sert ;
-- `photo_cache` : le cache des recherches et des photos Pexels du générateur.
+- `product_images` : `public/assets/products`, c'est-à-dire les photos des produits. Le générateur les copie depuis `generator/photo_library` (inclus dans l'image) et le site les sert.
 
 ## 3. Configuration
 
@@ -66,7 +66,6 @@ Lancer phpMyAdmin : `docker compose --profile tools up -d phpmyadmin`.
 | `ULTRA_APP_URL` | URL de base ; vide = détection automatique. |
 | `ULTRA_DEMO_PAYMENTS` | Liste *Simulation result* sur la page de commande (`true` par défaut). |
 | `PAYPAL_MODE`, `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` | Bac à sable PayPal (voir le README, étape 5). Vides = paiements simulés. |
-| `PEXELS_API_KEY` | Clé gratuite (https://www.pexels.com/api) : le générateur donne à chaque produit une vraie photo. Vide = pas de photo. Voir [DATA_GENERATOR.md](DATA_GENERATOR.md). |
 
 Après une modification de `.env` : `docker compose up -d`, qui recrée les conteneurs concernés.
 
@@ -88,7 +87,7 @@ Après une modification de `.env` : `docker compose up -d`, qui recrée les cont
 | Après une modification du code ou du frontend | `docker compose up -d --build` |
 | **Site vide** (aucun produit) | La base Docker ne contient au départ que les données de référence : lancer `docker compose run --rm generator --yes` (historique complet) ou `docker compose exec app php scripts/seed_demo_catalog.php` (12 produits). |
 | Arrêter (données conservées) | `docker compose down` |
-| **Réinitialiser** (efface la base, `storage/`, les photos et leur cache) | `docker compose down -v`, puis `docker compose up -d --build` |
+| **Réinitialiser** (efface la base, `storage/` et les photos) | `docker compose down -v`, puis `docker compose up -d --build` |
 | Catalogue de démonstration | `docker compose exec app php scripts/seed_demo_catalog.php` |
 
 **Pentaho et outils SQL externes.** Se connecter à `localhost:3308`, base `ultra_oltp`, avec le compte `ultra` ou `root` et les mots de passe de `.env`.

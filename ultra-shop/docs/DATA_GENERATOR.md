@@ -39,7 +39,8 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `--yes` | Confirme la suppression des données existantes, puis écrit. |
 | `--no-check` | Ne lance pas `scripts/check_integrity.php` à la fin. |
 | `--images-dir DOSSIER` | Où écrire les photos des produits. Par défaut : `public/assets/products`. |
-| `--no-images` | Ne touche pas aux photos des produits (aucune requête à Pexels). |
+| `--no-images` | Ne touche pas aux photos des produits. |
+| `--photos-only` | Écrit seulement les photos des produits déjà en base, sans générer ni modifier de données. |
 
 | Profil | Clients | Commandes | Produits par collection | Durée mesurée* |
 |---|---|---|---|---|
@@ -77,7 +78,7 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `shipments` | Transporteur selon le pays, numéro de suivi, dates d'expédition et de livraison. |
 | `returns` | Demandes de retour, avec le motif, la quantité, le statut et le remboursement. |
 | `reviews` | Avis après livraison, au plus un par client et par produit. Certains sont modifiés plus tard. |
-| Photos (fichiers) | Une vraie photo par produit, venant de Pexels : `public/assets/products/<slug>.jpg`, plus `credits.json` (voir ci-dessous). |
+| Photos (fichiers) | Une vraie photo par produit, prise dans `generator/photo_library` : `public/assets/products/<slug>.jpg`, plus `credits.json` (voir ci-dessous). |
 
 **Simulation.** Les données viennent d'une simulation à événements, jour après jour, qui joue les mêmes transitions que l'application.
 
@@ -95,20 +96,16 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
   - Les avis sont écrits après la livraison.
 - **Stock.** Il baisse à la commande et remonte à l'annulation. Quand une variante est en rupture, l'admin la réassortit 5 à 14 jours plus tard, sauf si le produit est démarqué ou en fin de série. Un client qui ne trouve pas sa taille choisit un autre coloris ou un autre article ; s'il ne trouve rien, la vente est perdue.
 
-**Photos des produits.** Après l'écriture en base, le générateur donne à chaque produit une vraie photo, cherchée sur [Pexels](https://www.pexels.com) (`generator/ultra_data/photos.py`).
-- **Ce que montre la photo :** les produits sont fictifs, donc la photo montre un article réel du même modèle. Par exemple, un vrai trench pour le « Trench Coat », un jean large pour le « Wide-Leg Jeans ».
-- **Coloris :** elle est dans le coloris du produit quand Pexels en trouve une. La recherche combine le mot (« camel women trench coat ») et un filtre de couleur. Faute de résultat, elle essaie sans filtre, puis sans couleur.
-- **Unicité :** chaque produit a une photo différente, recadrée en 800 × 1000 (le ratio des fiches).
-- **Clé API :** il faut une clé API Pexels **gratuite** (https://www.pexels.com/api, rubrique *Your API Key*).
-  - Sous Docker : `PEXELS_API_KEY=…` dans `.env`.
-  - Sous XAMPP : `'pexels' => ['api_key' => '…']` dans `config/config.php` (voir `config.example.php`), ou la variable d'environnement `PEXELS_API_KEY`.
-  - La clé n'est jamais écrite dans le code ni affichée. **Sans clé**, le générateur n'ajoute pas de photo et l'interface affiche son visuel de remplacement.
-- **Emplacement :** les fichiers sont écrits dans `public/assets/products/<slug>.jpg`, l'emplacement que l'interface cherche déjà (XAMPP et Docker). `products.image_url` reste libre.
-- **Crédits :** `public/assets/products/credits.json` donne, pour chaque produit, le photographe et la page Pexels de la photo. La [licence Pexels](https://www.pexels.com/license/) permet cet usage gratuitement, sans attribution obligatoire. Ce fichier sert à créditer les photographes, comme Pexels le demande.
-- **Cache :** `generator/.cache/pexels` (sous Docker, le volume `photo_cache`) garde les recherches et les photos. Un nouveau lancement ne refait aucune requête pour ce qui est déjà connu, et redonne les mêmes photos.
-- **Limite :** Pexels autorise 200 requêtes par heure. Il en faut environ 2 par produit au premier lancement, soit environ 240 pour le profil moyen. Si la limite est atteinte, le générateur s'arrête proprement : les produits restants n'ont pas de photo pour l'instant, et il suffit de relancer une heure plus tard pour compléter grâce au cache.
-- **Nettoyage :** les fichiers du lancement précédent, listés dans `public/assets/products/.generated-images`, sont supprimés d'abord. Une photo déposée à la main n'est jamais touchée, sauf si elle porte le slug d'un produit généré.
-- **`--no-images` :** laisse le dossier tel quel, sans aucune requête à Pexels.
+**Photos des produits.** Après l'écriture en base, le générateur donne à chaque produit une vraie photo (`generator/ultra_data/photos.py`), sans réseau ni clé.
+- **Bibliothèque :** `generator/photo_library/` contient une centaine de vraies photos d'articles, rangées par sous-catégorie (t-shirts, chemises, maille, jeans, pantalons, jupes, vestes, manteaux, sneakers, sacs, chapeaux). Elles viennent de [Wikimedia Commons](https://commons.wikimedia.org), sous licence libre (domaine public, CC0, CC BY ou CC BY-SA), et sont recadrées en 640 × 800 (le ratio 4:5 des fiches). Les photos montrant surtout une personne ou une marque bien visible ont été écartées.
+- **Ce que montre la photo :** les produits sont fictifs, donc la photo montre un article réel du même modèle. Par exemple, un vrai trench pour le « Trench Coat », un béret pour le « Knitted Beret ». `library.json` indique, pour chaque photo, les modèles du catalogue qu'elle montre ; chaque modèle en a au moins une. Un modèle sans photo prendrait une photo de la même sous-catégorie.
+- **Répartition :** parmi les photos du modèle, le générateur prend la moins utilisée jusque-là, pour que des produits voisins ne se ressemblent pas. Deux produits du même modèle peuvent partager une photo quand le catalogue en compte plus que la bibliothèque. Le choix ne dépend d'aucun hasard : même catalogue, mêmes photos.
+- **Emplacement :** les fichiers sont copiés dans `public/assets/products/<slug>.jpg`, l'emplacement que l'interface cherche déjà (XAMPP et Docker). `products.image_url` reste libre.
+- **Crédits :** `public/assets/products/credits.json` donne, pour chaque produit, le titre, l'auteur, la licence et la page Commons de sa photo ; `generator/photo_library/library.json` donne les mêmes informations pour toute la bibliothèque. Les licences CC BY et CC BY-SA demandent de citer l'auteur et la licence : c'est le rôle de ces fichiers. Une photo CC BY-SA recadrée reste sous CC BY-SA.
+- **Ajouter une photo :** déposer un JPEG 4:5 dans `generator/photo_library/<sous-catégorie>/`, puis l'ajouter dans `library.json` avec ses modèles, son auteur, sa licence et sa source.
+- **Nettoyage :** les fichiers du lancement précédent, listés dans `public/assets/products/.generated-images`, sont supprimés d'abord. Une photo déposée à la main n'est jamais touchée, même si elle porte le slug d'un produit : elle est gardée à la place de la photo de la bibliothèque.
+- **`--no-images` :** laisse le dossier tel quel.
+- **`--photos-only` :** donne leurs photos aux produits déjà en base (par exemple après une mise à jour de la bibliothèque), sans rien changer aux données.
 
 ## 4. Tendances intégrées pour l'analyse BI
 
@@ -170,4 +167,4 @@ python -m unittest discover -s generator/tests
 - **Paiements.** Ni identifiant de transaction ni capture PayPal ne sont stockés, comme dans l'application.
 - **Paniers abandonnés.** Ils ne sont pas enregistrés, car il n'y a pas de table pour eux. Seules les commandes passées existent.
 - **Statuts d'expédition.** `preparing` et `lost` ne sont pas utilisés, comme dans les écrans.
-- **Photos.** Elles montrent un article réel du même modèle, pas le produit fictif lui-même. Le coloris correspond le plus souvent, mais pas toujours. Les photos peuvent montrer une personne qui porte l'article. Il y a une seule photo par produit, car le schéma ne prévoit pas d'image par coloris. Il faut Internet et une clé Pexels au premier lancement. Les photos sont ignorées par git.
+- **Photos.** Elles montrent un article réel du même modèle, pas le produit fictif lui-même : le coloris de la photo n'est pas toujours celui du produit, et le style varie (photo de musée, de boutique ou prise chez soi). Certains produits du même modèle partagent une photo. Il y a une seule photo par produit, car le schéma ne prévoit pas d'image par coloris. Les copies dans `public/assets/products` sont ignorées par git ; la bibliothèque, elle, est versionnée.

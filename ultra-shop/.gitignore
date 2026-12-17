@@ -14,12 +14,11 @@
 /frontend/node_modules/
 /public/build/
 
-# Photos des produits téléchargées par le générateur de données (Pexels), et leur cache.
+# Photos des produits copiées par le générateur de données (la source versionnée est generator/photo_library).
 # Une photo à versionner malgré tout : git add -f public/assets/products/<slug>.jpg
 /public/assets/products/*.jpg
 /public/assets/products/credits.json
 /public/assets/products/.generated-images
-/generator/.cache/
 
 # Python (générateur de données)
 __pycache__/

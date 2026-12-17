@@ -31,7 +31,6 @@ class AppConfig:
     free_from: dict               # {"EUR": 6000, ...}
     carriers: list[str]
     return_window_days: int
-    pexels_key: str = ""          # photos des produits ; jamais affichée
 
 
 def find_php(explicit: str | None) -> str:
@@ -64,6 +63,4 @@ def load_app_config(php: str) -> AppConfig:
         free_from={k: int(v) for k, v in shipping["free_from"].items()},
         carriers=[str(c) for c in shipping["carriers"]],
         return_window_days=int((config.get("returns") or {}).get("window_days", 30)),
-        # La variable d'environnement l'emporte (Docker : .env) ; sinon pexels.api_key de config/config.php
-        pexels_key=(os.environ.get("PEXELS_API_KEY") or str((config.get("pexels") or {}).get("api_key") or "")).strip(),
     )

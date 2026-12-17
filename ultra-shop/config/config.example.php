@@ -69,10 +69,4 @@ return [
         'client_id' => '',
         'secret' => '',
     ],
-
-    // Générateur de données uniquement : photos des produits cherchées sur Pexels (clé gratuite : pexels.com/api).
-    // Vide = pas de photo (l'interface affiche son visuel de remplacement). Ne jamais committer cette valeur.
-    'pexels' => [
-        'api_key' => '',
-    ],
 ];

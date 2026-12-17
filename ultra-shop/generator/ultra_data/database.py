@@ -80,6 +80,12 @@ def load_reference(connection) -> dict:
     return reference
 
 
+def load_products(connection) -> list[dict]:
+    """Produits déjà en base, avec le slug de leur sous-catégorie (pour --photos-only)."""
+    return _rows(connection, "SELECT p.slug, p.name, c.slug AS subcategory FROM products p "
+                             "JOIN categories c ON c.category_id = p.category_id ORDER BY p.product_id")
+
+
 def count_rows(connection) -> dict[str, int]:
     """Nombre de lignes de chaque table qui sera vidée (affiché avant confirmation)."""
     counts = {}

@@ -84,14 +84,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      <<: *app-env
-      # Photos des produits (clé gratuite : pexels.com/api) ; vide = pas de photo
-      PEXELS_API_KEY: ${PEXELS_API_KEY:-}
+    environment: *app-env
     volumes:
+      # Photos des produits, copiées depuis generator/photo_library
       - product_images:/var/www/html/public/assets/products
-      # Recherches et photos Pexels déjà obtenues : pas de nouvelle requête au lancement suivant
-      - photo_cache:/var/www/html/generator/.cache
 
   phpmyadmin:
     image: phpmyadmin:5.2
@@ -110,4 +106,3 @@ volumes:
   db_data:
   app_storage:
   product_images:
-  photo_cache:

@@ -1,11 +1,12 @@
 """
 Générateur de données d'Ultra Shop : remplit ultra_oltp avec un historique cohérent
 (catalogue, clients, commandes, paiements, expéditions, retours, avis, codes promo)
-et une vraie photo par produit, cherchée sur Pexels (public/assets/products/<slug>.jpg).
+et une vraie photo par produit, prise dans generator/photo_library (public/assets/products/<slug>.jpg).
 
     python generator/generate_data.py --dry-run              génère et contrôle, sans rien écrire
     python generator/generate_data.py --yes                  vide puis remplit la base de config/config.php
     python generator/generate_data.py --profile small --yes  petit volume (démo)
+    python generator/generate_data.py --photos-only          photos des produits déjà en base, sans toucher à la base
 
 Voir docs/DATA_GENERATOR.md. Prérequis : Python 3.10+, PyMySQL (pip install -r generator/requirements.txt),
 PHP (lecture de config/config.php et contrôle final), données de référence chargées.
@@ -21,13 +22,14 @@ import time as clock
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ultra_data import database, validate  # noqa: E402
 from ultra_data.catalog import build_catalog  # noqa: E402
 from ultra_data.export import to_tables, unusable_password_hash  # noqa: E402
-from ultra_data.photos import Pexels, write_photos  # noqa: E402
+from ultra_data.photos import write_photos  # noqa: E402
 from ultra_data.rules import multiply, to_cents  # noqa: E402
 from ultra_data.settings import APP_ROOT, PROFILES, find_php, load_app_config  # noqa: E402
 from ultra_data.simulation import Simulation  # noqa: E402
@@ -52,8 +54,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--images-dir", help="where to write the product photos <slug>.jpg "
                                              "(default: public/assets/products)")
     parser.add_argument("--no-images", action="store_true",
-                        help="leave the product photos folder untouched (no Pexels request)")
+                        help="leave the product photos folder untouched")
+    parser.add_argument("--photos-only", action="store_true",
+                        help="only (re)write the photos of the products already in the database; no data change")
     return parser.parse_args(argv)
+
+
+def write_and_report_photos(products, args: argparse.Namespace) -> None:
+    directory = Path(args.images_dir) if args.images_dir else APP_ROOT / "public" / "assets" / "products"
+    stats = write_photos(products, directory)
+    print(f"Product photos: {stats.written}/{len(products)} written to {directory} "
+          f"({stats.written - stats.reused} different photos, credits in credits.json).")
+    if stats.kept:
+        print(f"Kept {len(stats.kept)} photos placed by hand under a product slug.")
+    if stats.missing:
+        print(f"No photo for {len(stats.missing)} products (unknown subcategory, or generator/photo_library "
+              "missing): they show the interface placeholder.")
 
 
 def parse_end(value: str | None) -> datetime:
@@ -107,6 +123,11 @@ def main(argv: list[str] | None = None) -> int:
     app = load_app_config(php)
     db_name = args.database or app.db["name"]
     connection = database.connect(app.db, db_name)
+    if args.photos_only:
+        products = [SimpleNamespace(**row) for row in database.load_products(connection)]
+        connection.close()
+        write_and_report_photos(products, args)
+        return 0
     reference = database.load_reference(connection)
     launched = [c for c in reference["collections"] if c["launch_date"] <= end.date()]
     if not launched:
@@ -148,19 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Written to '{db_name}' in {clock.perf_counter() - started:.1f}s.")
 
     if not args.no_images:
-        directory = Path(args.images_dir) if args.images_dir else APP_ROOT / "public" / "assets" / "products"
-        fetched = clock.perf_counter()
-        client = Pexels(app.pexels_key, APP_ROOT / "generator" / ".cache" / "pexels") if app.pexels_key else None
-        stats = write_photos(products, directory, client)
-        found = len(products) - len(stats.missing)
-        print(f"Product photos: {found}/{len(products)} written to {directory} in {clock.perf_counter() - fetched:.1f}s "
-              f"(Pexels: {stats.searches} searches, {stats.downloads} downloads; cache: {stats.cached_searches} "
-              f"searches, {stats.cached_photos} photos).")
-        if client is None:
-            print("No Pexels API key (pexels.api_key in config/config.php or PEXELS_API_KEY): products show the "
-                  "interface placeholder. See docs/DATA_GENERATOR.md.")
-        elif stats.stopped:
-            print(f"Photos stopped early: {stats.stopped}")
+        write_and_report_photos(products, args)
 
     if args.no_check:
         return 0

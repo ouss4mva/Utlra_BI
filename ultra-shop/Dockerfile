@@ -65,8 +65,6 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 COPY generator/ generator/
-# Cache des photos Pexels (volume photo_cache), inscriptible par le générateur
-RUN mkdir -p generator/.cache && chown www-data:www-data generator/.cache
 
 USER www-data
 HEALTHCHECK NONE

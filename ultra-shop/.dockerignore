@@ -6,11 +6,10 @@ storage/logs/*
 storage/throttle/*
 !storage/throttle/.gitkeep
 
-# Photos téléchargées localement et leur cache (sous Docker : volumes product_images et photo_cache)
+# Photos copiées localement par le générateur (sous Docker : volume product_images)
 public/assets/products/*.jpg
 public/assets/products/credits.json
 public/assets/products/.generated-images
-generator/.cache
 
 # Régénérés pendant la construction
 **/node_modules

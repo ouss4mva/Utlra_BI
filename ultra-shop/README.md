@@ -20,7 +20,7 @@ Tout le projet (site PHP + Apache, MariaDB, et sur demande phpMyAdmin et le gén
 copy .env.example .env                                  # puis renseigner les deux mots de passe
 docker compose up -d --build                            # site sur http://localhost:8090
 docker compose exec app php scripts/create_admin.php    # administrateur
-docker compose run --rm generator --yes                 # données (+ photos si PEXELS_API_KEY est dans .env)
+docker compose run --rm generator --yes                 # données et photos des produits
 ```
 La base est créée au premier démarrage (`bd.sql` puis les données de référence) et conservée dans un volume. Services, variables, commandes utiles et accès pour Pentaho (`localhost:3308`) : [docs/DOCKER.md](docs/DOCKER.md).
 
@@ -215,7 +215,7 @@ L'interface ne propose que les actions possibles ; l'API refait tous les contrô
 - **Collections** : ni suppression ni désactivation ; pas de colonne `updated_at`, donc rechargement complet côté ETL (comme `countries`, `cities`, `categories`, `product_prices`).
 - **Statuts d'expédition** `preparing` et `lost` : présents dans le schéma, non utilisés par les écrans.
 - `admin_id` 0 dans le journal d'audit = action d'un script en ligne de commande.
-- **Photos produits** : avec une clé Pexels gratuite (`PEXELS_API_KEY` dans `.env`, ou `pexels.api_key` dans `config/config.php`), le générateur de données donne à chaque produit une vraie photo de son modèle, dans `public/assets/products/<slug>.jpg`, crédits dans `credits.json`. Sans photo, l'interface affiche un visuel de remplacement teinté par le coloris. Une photo déposée au même endroit, ou indiquée dans `image_url` (écran d'administration), s'affiche sans modifier le code.
+- **Photos produits** : le générateur de données donne à chaque produit une vraie photo d'un article du même modèle, prise dans sa bibliothèque (`generator/photo_library`, photos libres de Wikimedia Commons, sans réseau ni clé), dans `public/assets/products/<slug>.jpg`, crédits dans `credits.json`. Le coloris de la photo n'est pas toujours celui du produit. Sans photo, l'interface affiche un visuel de remplacement teinté par le coloris. Une photo déposée au même endroit, ou indiquée dans `image_url` (écran d'administration), s'affiche sans modifier le code.
 - **Tri des tableaux d'administration** : il porte sur la page affichée (20 lignes pour les produits, commandes et retours), pas sur l'ensemble des résultats : l'API d'administration ne propose pas de paramètre de tri. Les coupons et collections, listés en entier, sont triés en totalité.
 - **Générateur de données** : les clients générés ne peuvent pas se connecter (mot de passe inutilisable) ; il efface le catalogue de démonstration (voir [docs/DATA_GENERATOR.md](docs/DATA_GENERATOR.md), § 6).
 - **Polices des pages d'erreur PHP** : copiées dans `public/assets/fonts/`, car ces pages n'utilisent pas Vite. Pour changer de police, il faut aussi les remplacer là (voir `docs/DESIGN_SYSTEM.md`, § 8).
