@@ -41,11 +41,9 @@ COPY storage/ storage/
 COPY tests/ tests/
 COPY --from=frontend /src/public/build/ public/build/
 
-# config.php du conteneur = lecture des variables d'environnement ; storage/ inscriptible par Apache ;
-# public/assets/products inscriptible par le générateur (photos des produits, volume partagé)
+# config.php du conteneur = lecture des variables d'environnement ; storage/ inscriptible par Apache
 RUN cp config/config.docker.php config/config.php \
-    && mkdir -p public/assets/products \
-    && chown -R www-data:www-data storage public/assets/products
+    && chown -R www-data:www-data storage
 
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

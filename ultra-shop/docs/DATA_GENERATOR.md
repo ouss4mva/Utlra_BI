@@ -6,7 +6,7 @@ Le générateur ne modifie pas le schéma (`bd.sql`) et n'ajoute aucune donnée 
 
 ## 1. Prérequis
 
-- Python 3.10 ou plus récent, avec PyMySQL :
+- Python 3.10 ou plus récent, et PyMySQL :
   ```
   pip install -r generator/requirements.txt
   ```
@@ -38,9 +38,6 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `--dry-run` | Génère et contrôle sans rien écrire. |
 | `--yes` | Confirme la suppression des données existantes, puis écrit. |
 | `--no-check` | Ne lance pas `scripts/check_integrity.php` à la fin. |
-| `--images-dir DOSSIER` | Où écrire les photos des produits. Par défaut : `public/assets/products`. |
-| `--no-images` | Ne touche pas aux photos des produits. |
-| `--photos-only` | Écrit seulement les photos des produits déjà en base, sans générer ni modifier de données. |
 
 | Profil | Clients | Commandes | Produits par collection | Durée mesurée* |
 |---|---|---|---|---|
@@ -78,7 +75,6 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
 | `shipments` | Transporteur selon le pays, numéro de suivi, dates d'expédition et de livraison. |
 | `returns` | Demandes de retour, avec le motif, la quantité, le statut et le remboursement. |
 | `reviews` | Avis après livraison, au plus un par client et par produit. Certains sont modifiés plus tard. |
-| Photos (fichiers) | Une vraie photo par produit, prise dans `generator/photo_library` : `public/assets/products/<slug>.jpg`, plus `credits.json` (voir ci-dessous). |
 
 **Simulation.** Les données viennent d'une simulation à événements, jour après jour, qui joue les mêmes transitions que l'application.
 
@@ -95,17 +91,6 @@ python generator/generate_data.py --profile small --yes   # petit volume, pour u
   - Les demandes de retour arrivent dans la fenêtre de 30 jours. Le stock est remis à la réception, sauf pour le motif `defect`.
   - Les avis sont écrits après la livraison.
 - **Stock.** Il baisse à la commande et remonte à l'annulation. Quand une variante est en rupture, l'admin la réassortit 5 à 14 jours plus tard, sauf si le produit est démarqué ou en fin de série. Un client qui ne trouve pas sa taille choisit un autre coloris ou un autre article ; s'il ne trouve rien, la vente est perdue.
-
-**Photos des produits.** Après l'écriture en base, le générateur donne à chaque produit une vraie photo (`generator/ultra_data/photos.py`), sans réseau ni clé.
-- **Bibliothèque :** `generator/photo_library/` contient une centaine de vraies photos d'articles, rangées par sous-catégorie (t-shirts, chemises, maille, jeans, pantalons, jupes, vestes, manteaux, sneakers, sacs, chapeaux). Elles viennent de [Wikimedia Commons](https://commons.wikimedia.org), sous licence libre (domaine public, CC0, CC BY ou CC BY-SA), et sont recadrées en 640 × 800 (le ratio 4:5 des fiches). Les photos montrant surtout une personne ou une marque bien visible ont été écartées.
-- **Ce que montre la photo :** les produits sont fictifs, donc la photo montre un article réel du même modèle. Par exemple, un vrai trench pour le « Trench Coat », un béret pour le « Knitted Beret ». `library.json` indique, pour chaque photo, les modèles du catalogue qu'elle montre ; chaque modèle en a au moins une. Un modèle sans photo prendrait une photo de la même sous-catégorie.
-- **Répartition :** parmi les photos du modèle, le générateur prend la moins utilisée jusque-là, pour que des produits voisins ne se ressemblent pas. Deux produits du même modèle peuvent partager une photo quand le catalogue en compte plus que la bibliothèque. Le choix ne dépend d'aucun hasard : même catalogue, mêmes photos.
-- **Emplacement :** les fichiers sont copiés dans `public/assets/products/<slug>.jpg`, l'emplacement que l'interface cherche déjà (XAMPP et Docker). `products.image_url` reste libre.
-- **Crédits :** `public/assets/products/credits.json` donne, pour chaque produit, le titre, l'auteur, la licence et la page Commons de sa photo ; `generator/photo_library/library.json` donne les mêmes informations pour toute la bibliothèque. Les licences CC BY et CC BY-SA demandent de citer l'auteur et la licence : c'est le rôle de ces fichiers. Une photo CC BY-SA recadrée reste sous CC BY-SA.
-- **Ajouter une photo :** déposer un JPEG 4:5 dans `generator/photo_library/<sous-catégorie>/`, puis l'ajouter dans `library.json` avec ses modèles, son auteur, sa licence et sa source.
-- **Nettoyage :** les fichiers du lancement précédent, listés dans `public/assets/products/.generated-images`, sont supprimés d'abord. Une photo déposée à la main n'est jamais touchée, même si elle porte le slug d'un produit : elle est gardée à la place de la photo de la bibliothèque.
-- **`--no-images` :** laisse le dossier tel quel.
-- **`--photos-only` :** donne leurs photos aux produits déjà en base (par exemple après une mise à jour de la bibliothèque), sans rien changer aux données.
 
 ## 4. Tendances intégrées pour l'analyse BI
 
@@ -167,4 +152,3 @@ python -m unittest discover -s generator/tests
 - **Paiements.** Ni identifiant de transaction ni capture PayPal ne sont stockés, comme dans l'application.
 - **Paniers abandonnés.** Ils ne sont pas enregistrés, car il n'y a pas de table pour eux. Seules les commandes passées existent.
 - **Statuts d'expédition.** `preparing` et `lost` ne sont pas utilisés, comme dans les écrans.
-- **Photos.** Elles montrent un article réel du même modèle, pas le produit fictif lui-même : le coloris de la photo n'est pas toujours celui du produit, et le style varie (photo de musée, de boutique ou prise chez soi). Certains produits du même modèle partagent une photo. Il y a une seule photo par produit, car le schéma ne prévoit pas d'image par coloris. Les copies dans `public/assets/products` sont ignorées par git ; la bibliothèque, elle, est versionnée.

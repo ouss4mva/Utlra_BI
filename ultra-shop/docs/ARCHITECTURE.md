@@ -62,7 +62,7 @@ Les exceptions remontent jusqu'à `Core\ErrorHandler`, qui renvoie du JSON pour 
 | `tests/` | `run.php` (tests automatiques, `php tests/run.php`) et scénarios de test manuels (`auth_scenario.md`, `catalog_scenario.md`, `cart_scenario.md`, `checkout_scenario.md`, `account_scenario.md`). |
 | `scripts/` | Scripts en ligne de commande ; `bootstrap.php` charge le noyau. |
 | `docker/` | Configuration de l'image Docker : site Apache (`apache/000-default.conf`) et réglages PHP (`php/ultra.ini`). À la racine du projet : `Dockerfile`, `docker-compose.yml`, `.env.example`, `.dockerignore`. Voir `docs/DOCKER.md`. |
-| `generator/` | Générateur de données en Python (`generate_data.py`, paquet `ultra_data/`, bibliothèque de photos `photo_library/`, tests) : historique de ventes cohérent pour l'ETL. Voir `docs/DATA_GENERATOR.md`. |
+| `generator/` | Générateur de données en Python (`generate_data.py`, paquet `ultra_data/`, tests) : historique de ventes cohérent pour l'ETL. Voir `docs/DATA_GENERATOR.md`. |
 | `docs/` | Documentation. |
 
 Les dossiers `app/`, `config/`, `database/`, `docker/`, `frontend/`, `generator/`, `routes/`, `scripts/`, `storage/` et `tests/` contiennent un `.htaccess` `Require all denied` :

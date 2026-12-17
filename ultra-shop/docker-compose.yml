@@ -71,8 +71,6 @@ services:
     volumes:
       # Journaux et compteurs de tentatives de connexion, conservés entre deux reconstructions
       - app_storage:/var/www/html/storage
-      # Photos des produits, écrites par le générateur
-      - product_images:/var/www/html/public/assets/products
 
   # Outils, démarrés seulement sur demande (profil "tools" ou docker compose run)
   generator:
@@ -85,9 +83,6 @@ services:
       db:
         condition: service_healthy
     environment: *app-env
-    volumes:
-      # Photos des produits, copiées depuis generator/photo_library
-      - product_images:/var/www/html/public/assets/products
 
   phpmyadmin:
     image: phpmyadmin:5.2
@@ -105,4 +100,3 @@ services:
 volumes:
   db_data:
   app_storage:
-  product_images:
